@@ -29,7 +29,7 @@ repositories {
 ext {
     springCloudVersion = "2026.0.0"
     jwtVersion = "0.13.0"
-    jacksonVersion = "2.23.0"
+    jacksonVersion = "2.23.1"
     jacksonAnnotationsVersion = "2.23"
     tomcatVersion = "11.0.30"
     openApiVersion = "3.2.1"

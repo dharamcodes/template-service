@@ -982,8 +982,23 @@ vault_exec_stdin() {
     fi
 }
 
+vault_reset_dev_storage() {
+    local profile="$1"
+    local reason="$2"
+    local keys_file="${SCRIPT_DIR}/.vault.${profile}.keys"
+
+    log_warn "${reason}"
+    log_warn "[DEV] Reinitializing ONLY OpenBao encrypted storage ('template-openbao_data') with fresh keys; existing data in 'template-mongodb_data', 'template-grafana_data', and 'template-prometheus_data' will be preserved and reconciled with the new credentials."
+    docker compose -f "${COMPOSE_VAULT}" down -v
+    rm -f "${keys_file}"
+    unset VAULT_UNSEAL_KEY_1 VAULT_UNSEAL_KEY_2 VAULT_UNSEAL_KEY_3 VAULT_ROOT_TOKEN VAULT_UI_PASSWORD
+    docker compose -f "${COMPOSE_VAULT}" up -d
+    wait_for_vault_ready 45
+}
+
 vault_init_and_unseal() {
     local profile="${1:-dev}"
+    local allow_dev_reset="${2:-true}"
     local status_json
     status_json="$(docker exec -e BAO_ADDR=http://127.0.0.1:8200 template-openbao bao status -format=json 2>/dev/null || true)"
 
@@ -1048,6 +1063,10 @@ EOF
             if [[ -f "${keys_file}" ]]; then
                 log_info "Loading OpenBao operator keys from ${keys_file}..."
                 load_env_file_safely "${keys_file}"
+            elif [[ "${profile}" == "dev" && "${allow_dev_reset}" == "true" ]]; then
+                vault_reset_dev_storage "${profile}" "OpenBao volume 'template-openbao_data' is already initialized, but ${keys_file} is missing and VAULT_ROOT_TOKEN is unset."
+                vault_init_and_unseal "${profile}" "false"
+                return 0
             else
                 log_error "OpenBao is already initialized, but ${keys_file} was not found and VAULT_ROOT_TOKEN is unset."
                 log_error "Provide ${keys_file} or reset OpenBao storage cleanly with './deploy.sh down vault -v'."
@@ -1067,13 +1086,36 @@ EOF
 
     if [[ "${sealed_state}" == "true" ]]; then
         if [[ -z "${VAULT_UNSEAL_KEY_1:-}" || -z "${VAULT_UNSEAL_KEY_2:-}" ]]; then
+            if [[ "${profile}" == "dev" && "${allow_dev_reset}" == "true" ]]; then
+                vault_reset_dev_storage "${profile}" "OpenBao is sealed and VAULT_UNSEAL_KEY_1/VAULT_UNSEAL_KEY_2 are missing."
+                vault_init_and_unseal "${profile}" "false"
+                return 0
+            fi
             log_error "OpenBao is sealed and VAULT_UNSEAL_KEY_1/VAULT_UNSEAL_KEY_2 are missing."
             exit 1
         fi
         log_info "Unsealing OpenBao..."
-        printf '%s\n' "${VAULT_UNSEAL_KEY_1}" | docker exec -i -e BAO_ADDR=http://127.0.0.1:8200 template-openbao sh -c 'read -r k && exec bao operator unseal "$k" >/dev/null'
-        printf '%s\n' "${VAULT_UNSEAL_KEY_2}" | docker exec -i -e BAO_ADDR=http://127.0.0.1:8200 template-openbao sh -c 'read -r k && exec bao operator unseal "$k" >/dev/null'
+        if ! (printf '%s\n' "${VAULT_UNSEAL_KEY_1}" | docker exec -i -e BAO_ADDR=http://127.0.0.1:8200 template-openbao sh -c 'read -r k && exec bao operator unseal "$k" >/dev/null' 2>/dev/null && \
+              printf '%s\n' "${VAULT_UNSEAL_KEY_2}" | docker exec -i -e BAO_ADDR=http://127.0.0.1:8200 template-openbao sh -c 'read -r k && exec bao operator unseal "$k" >/dev/null' 2>/dev/null); then
+            if [[ "${profile}" == "dev" && "${allow_dev_reset}" == "true" ]]; then
+                vault_reset_dev_storage "${profile}" "Unseal keys in ${keys_file} do not match existing OpenBao volume 'template-openbao_data'."
+                vault_init_and_unseal "${profile}" "false"
+                return 0
+            fi
+            log_error "Failed to unseal OpenBao with provided keys."
+            exit 1
+        fi
         log_success "OpenBao unsealed."
+    fi
+
+    if ! vault_exec bao token lookup >/dev/null 2>&1; then
+        if [[ "${profile}" == "dev" && "${allow_dev_reset}" == "true" ]]; then
+            vault_reset_dev_storage "${profile}" "VAULT_ROOT_TOKEN from ${keys_file} is rejected by existing OpenBao volume 'template-openbao_data'."
+            vault_init_and_unseal "${profile}" "false"
+            return 0
+        fi
+        log_error "VAULT_ROOT_TOKEN is invalid or rejected by OpenBao."
+        exit 1
     fi
 }
 
@@ -1413,6 +1455,29 @@ rollback_app_pod() {
     fi
 }
 
+ensure_grafana_credentials_aligned() {
+    if [[ "${DRY_RUN}" == "true" ]]; then
+        log_info "[DRY-RUN] Would verify Grafana admin credentials match active configuration"
+        return 0
+    fi
+    if [[ -z "${GF_ADMIN_USER:-}" || -z "${GF_ADMIN_PASSWORD:-}" ]]; then
+        return 0
+    fi
+    if printf 'user = "%s:%s"\n' "${GF_ADMIN_USER}" "${GF_ADMIN_PASSWORD}" | curl -sf --max-time 5 --config - "http://127.0.0.1:3000/api/user" >/dev/null 2>&1; then
+        return 0
+    fi
+    if ! mongo_auth_sync_allowed; then
+        log_warn "Grafana admin credentials in existing 'template-grafana_data' differ from active configuration (pass --sync-mongo-auth or update via Grafana CLI)."
+        return 0
+    fi
+    log_warn "Grafana admin password in existing 'template-grafana_data' differs from active credentials; updating password in-place without data loss..."
+    if docker exec -e GF_NEW_PASS="${GF_ADMIN_PASSWORD}" grafana sh -c 'grafana cli --homepath /usr/share/grafana admin reset-admin-password "${GF_NEW_PASS}" >/dev/null 2>&1'; then
+        log_success "Synchronized Grafana admin credentials in 'template-grafana_data' while preserving all existing dashboards and data."
+    else
+        log_warn "Could not auto-reset Grafana admin password via CLI; existing Grafana data was left intact."
+    fi
+}
+
 verify_selected_pods_health() {
     if [[ "${USE_VAULT}" == "true" ]] && [[ "${DRY_RUN}" != "true" ]]; then
         local keys_hint
@@ -1440,6 +1505,7 @@ verify_selected_pods_health() {
             docker compose -f "${COMPOSE_GRAFANA}" logs --tail 30 || true
             exit 1
         fi
+        ensure_grafana_credentials_aligned
     fi
 }
 

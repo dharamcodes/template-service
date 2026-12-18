@@ -546,6 +546,68 @@ check_actuator_up() {
     curl -sf --max-time "${timeout_secs}" "${base}/actuator/health" 2>/dev/null | grep -q '"status":"UP"'
 }
 
+resolve_vault_admin_credentials() {
+    command -v docker >/dev/null 2>&1 || return 1
+    command -v python3 >/dev/null 2>&1 || return 1
+    [[ "$(docker inspect --format='{{.State.Running}}' template-openbao 2>/dev/null || echo 'false')" == "true" ]] || return 1
+
+    # If template-service is running explicitly with Vault disabled, skip OpenBao lookup.
+    if [[ "$(docker inspect --format='{{.State.Running}}' template-service 2>/dev/null || echo 'false')" == "true" ]]; then
+        if docker inspect --format='{{range .Config.Env}}{{println .}}{{end}}' template-service 2>/dev/null | grep -qx 'SPRING_CLOUD_VAULT_ENABLED=false'; then
+            return 1
+        fi
+    fi
+
+    local keys_file="${PROJECT_ROOT}/deploy/.vault.dev.keys"
+    [[ -f "${keys_file}" ]] || return 1
+
+    local vault_token="" line key val
+    while IFS= read -r line || [[ -n "${line}" ]]; do
+        line="${line%$'\r'}"
+        [[ -z "${line}" || "${line}" =~ ^[[:space:]]*# ]] && continue
+        if [[ "${line}" =~ ^[[:space:]]*([A-Za-z_][A-Za-z0-9_]*)[[:space:]]*=[[:space:]]*(.*)$ ]]; then
+            key="${BASH_REMATCH[1]}"
+            val="${BASH_REMATCH[2]}"
+            if [[ "${val}" =~ ^\"(.*)\"$ || "${val}" =~ ^\'(.*)\'$ ]]; then
+                val="${BASH_REMATCH[1]}"
+            fi
+            if [[ "${key}" == "VAULT_ROOT_TOKEN" ]]; then
+                vault_token="${val}"
+                break
+            fi
+        fi
+    done < "${keys_file}"
+    [[ -n "${vault_token}" ]] || return 1
+
+    local secret_json
+    secret_json="$(BAO_TOKEN="${vault_token}" docker exec -e BAO_ADDR=http://127.0.0.1:8200 -e BAO_TOKEN template-openbao bao kv get -format=json secret/template-service/dev 2>/dev/null || true)"
+    [[ -n "${secret_json}" ]] || return 1
+
+    local parsed_user="" parsed_pass=""
+    IFS=$'\t' read -r parsed_user parsed_pass <<< "$(printf '%s' "${secret_json}" | python3 -c '
+import json, sys
+try:
+    data = json.load(sys.stdin).get("data", {}).get("data") or {}
+    u = str(data.get("DEFAULT_ADMIN_USERNAME") or "")
+    p = str(data.get("DEFAULT_ADMIN_PASSWORD") or "")
+    if "\n" in u or "\r" in u or "\n" in p or "\r" in p:
+        sys.exit(1)
+    print(f"{u}\t{p}")
+except Exception:
+    sys.exit(1)
+' 2>/dev/null || true)"
+
+    if [[ -n "${parsed_pass}" ]]; then
+        ADMIN_PASSWORD="${parsed_pass}"
+        if [[ "${ADMIN_USER_EXPLICIT}" != "true" && -n "${parsed_user}" ]]; then
+            ADMIN_USER="${parsed_user}"
+        fi
+        log_info "Loaded dev admin credentials (${ADMIN_USER}) from OpenBao (secret/template-service/dev)."
+        return 0
+    fi
+    return 1
+}
+
 resolve_existing_admin_credentials() {
     if [[ -n "${ADMIN_PASSWORD}" ]]; then
         return 0
@@ -563,6 +625,10 @@ resolve_existing_admin_credentials() {
             ADMIN_USER="${DEFAULT_ADMIN_USERNAME}"
         fi
         log_info "Using dev admin credentials (${ADMIN_USER}) from environment."
+        return 0
+    fi
+
+    if resolve_vault_admin_credentials; then
         return 0
     fi
 

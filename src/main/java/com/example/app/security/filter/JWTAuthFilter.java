@@ -6,9 +6,9 @@ import com.example.app.exception.constant.ErrorType;
 import com.example.app.security.constant.RoleType;
 import com.example.app.security.constant.TokenType;
 import com.example.app.security.helper.IdentityContextUtils;
+import com.example.app.security.helper.JwtClaims;
 import com.example.app.security.helper.JwtTokenHelper;
 import com.example.app.security.helper.SecurityErrorResponseWriter;
-import io.jsonwebtoken.Claims;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -80,8 +80,8 @@ public class JWTAuthFilter extends OncePerRequestFilter {
             throws IOException {
         try {
             String token = authHeader.substring(BEARER.length()).trim();
-            Claims claims = JwtTokenHelper.getTokenBody(token);
-            String username = claims.getSubject();
+            JwtClaims claims = JwtTokenHelper.getTokenBody(token);
+            String username = claims.subject();
             if (username == null || username.isBlank()) {
                 throw new AppException(ErrorType.INVALID_TOKEN);
             }
@@ -112,7 +112,7 @@ public class JWTAuthFilter extends OncePerRequestFilter {
     }
 
     private void populateSecurityContext(
-            HttpServletRequest request, Claims claims, String username, boolean isResetToken) {
+            HttpServletRequest request, JwtClaims claims, String username, boolean isResetToken) {
         UserDetails userDetails = userDetailService.loadUserByUsername(username);
         if (!userDetails.isEnabled()) {
             throw new AppException(ErrorType.USER_NOT_ACTIVE);
@@ -124,7 +124,7 @@ public class JWTAuthFilter extends OncePerRequestFilter {
         List<SimpleGrantedAuthority> authorities;
         Object credentials = null;
         if (isResetToken) {
-            String jti = claims.getId();
+            String jti = claims.id();
             if (jti == null || jti.isBlank()) {
                 throw new AppException(ErrorType.INVALID_TOKEN);
             }
@@ -166,9 +166,8 @@ public class JWTAuthFilter extends OncePerRequestFilter {
         };
     }
 
-    private static boolean isPasswordResetToken(Claims claims) {
-        String tokenType = claims.get(JwtTokenHelper.TOKEN_TYPE_CLAIM, String.class);
-        return TokenType.PASSWORD_RESET.getValue().equals(tokenType);
+    private static boolean isPasswordResetToken(JwtClaims claims) {
+        return TokenType.PASSWORD_RESET.getValue().equals(claims.tokenType());
     }
 
     private static boolean isPasswordChangeRequest(String method, String path) {

@@ -9,4 +9,18 @@ pluginManagement {
     }
 }
 
+gradle.beforeProject { project ->
+    project.buildscript.configurations.configureEach {
+        resolutionStrategy {
+            eachDependency { details ->
+                if (details.requested.group == 'org.apache.commons'
+                        && details.requested.name == 'commons-lang3') {
+                    details.useVersion '3.21.0'
+                    details.because 'Remediate CVE-2025-48924 (GHSA-j288-q9x7-2f5v) in commons-lang3 < 3.18.0'
+                }
+            }
+        }
+    }
+}
+
 rootProject.name = 'template-service'

@@ -13,13 +13,14 @@ import com.example.app.security.constant.RoleType;
 import com.example.app.security.constant.TokenType;
 import com.example.app.security.helper.JwtTokenHelper;
 import com.example.app.security.helper.VersionedUserDetails;
-import io.jsonwebtoken.Jwts;
 import jakarta.servlet.FilterChain;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.Base64;
 import java.util.Collection;
-import java.util.Date;
 import java.util.List;
 import java.util.Map;
+import javax.crypto.Mac;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import org.junit.jupiter.api.AfterEach;
@@ -374,14 +375,16 @@ class JWTAuthFilterTest {
     void shouldFailClosedOnUnknownRoleAndNotMaskDownstreamExceptions() throws Exception {
         // 1. Null subject claim
         String nullSubToken =
-                Jwts.builder()
-                        .issuer(JwtTokenHelper.ISSUER)
-                        .audience()
-                        .add(JwtTokenHelper.AUDIENCE)
-                        .and()
-                        .expiration(new Date(System.currentTimeMillis() + 60_000L))
-                        .signWith(TEST_KEY)
-                        .compact();
+                signRawJwt(
+                        "{\"alg\":\"HS256\",\"typ\":\"JWT\"}",
+                        "{\"iss\":\""
+                                + JwtTokenHelper.ISSUER
+                                + "\",\"aud\":\""
+                                + JwtTokenHelper.AUDIENCE
+                                + "\",\"exp\":"
+                                + (Instant.now().getEpochSecond() + 60)
+                                + "}",
+                        TEST_KEY);
         MockHttpServletRequest nullSubReq = new MockHttpServletRequest("GET", "/api/v1/account");
         nullSubReq.setServletPath("/api/v1/account");
         nullSubReq.addHeader("Authorization", "Bearer " + nullSubToken);
@@ -449,6 +452,18 @@ class JWTAuthFilterTest {
         assertThatThrownBy(() -> filter.doFilter(downstreamReq, downstreamRes, filterChain))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage("downstream failure");
+    }
+
+    private static String signRawJwt(String headerJson, String payloadJson, SecretKey key) throws Exception {
+        Base64.Encoder encoder = Base64.getUrlEncoder().withoutPadding();
+        String signingInput =
+                encoder.encodeToString(headerJson.getBytes(StandardCharsets.UTF_8))
+                        + "."
+                        + encoder.encodeToString(payloadJson.getBytes(StandardCharsets.UTF_8));
+        Mac mac = Mac.getInstance(JwtTokenHelper.HMAC_ALGORITHM);
+        mac.init(key);
+        byte[] sig = mac.doFinal(signingInput.getBytes(StandardCharsets.US_ASCII));
+        return signingInput + "." + encoder.encodeToString(sig);
     }
 
     private record TestVersionedUser(String username, long tokenVersion, boolean enabled)

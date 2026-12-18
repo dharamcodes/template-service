@@ -1,0 +1,25 @@
+meta {
+  name: 16 - Deactivate Own Account Success (200)
+  type: http
+  seq: 16
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/account/{{accountIdentifier}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{jwtToken}}
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("deactivates own account with 200 OK", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+}

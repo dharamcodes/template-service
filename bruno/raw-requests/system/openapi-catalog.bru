@@ -1,0 +1,18 @@
+meta {
+  name: OpenAPI Unified Catalog Spec
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/docs/openapi.json
+  body: none
+  auth: none
+}
+
+docs {
+  Serves the static OpenAPI 3.1 unified enterprise API catalog specification.
+
+  Status Codes:
+  - 200 OK: Valid OpenAPI 3.1 JSON specification returned.
+}

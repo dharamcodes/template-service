@@ -1,0 +1,48 @@
+meta {
+  name: 19 - Create Account Max 12-Digit Phone Boundary (200)
+  type: http
+  seq: 19
+}
+
+post {
+  url: {{baseUrl}}/api/v1/account
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{jwtToken}}
+}
+
+body:json {
+  {
+    "name": "Max Phone Boundary Account",
+    "email": "maxphone_acct_{{runId}}@example.com",
+    "phoneNumber": 999999999999,
+    "isActive": true
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.identifier: isString
+  res.body.name: eq Max Phone Boundary Account
+  res.body.email: isString
+  res.body.phoneNumber: eq 999999999999
+  res.body.isActive: eq true
+}
+
+tests {
+  const path = require('path');
+  const config = require(path.resolve(bru.cwd(), 'configuration.js'));
+  test("creates account with 12-digit max phone boundary", function() {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    const runId = config.getShared(bru, "runId");
+    expect(body.identifier).to.match(/^A4U[0-9A-HJKMNP-TV-Z]{16}$/);
+    expect(body.name).to.equal("Max Phone Boundary Account");
+    expect(body.email).to.equal(`maxphone_acct_${runId}@example.com`);
+    expect(body.phoneNumber).to.equal(999999999999);
+    expect(body.isActive).to.equal(true);
+  });
+}

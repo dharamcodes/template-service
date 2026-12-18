@@ -1,0 +1,68 @@
+name: Deploy Stack & Verification
+
+on:
+  workflow_dispatch:
+    inputs:
+      run-regression:
+        description: 'Run Bruno regression tests against deployed stack'
+        required: false
+        type: boolean
+        default: true
+  workflow_call:
+    inputs:
+      run-regression:
+        description: 'Run Bruno regression tests against deployed stack'
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-and-verify:
+    name: Deploy Stack & Verify (Deploy Environment)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Java and Gradle
+        uses: ./.github/actions/setup-java-gradle
+
+      - name: Setup Testcontainers & Docker Environment
+        uses: ./.github/actions/setup-testcontainer
+        with:
+          mongo-image: 'mongo:7.0'
+
+      - name: Setup Bruno CLI
+        uses: ./.github/actions/setup-bruno-cli
+        with:
+          node-version: '22'
+
+      - name: Deploy Full Stack
+        run: |
+          chmod +x deploy/deploy.sh deploy/lib/version.sh
+          ./deploy/deploy.sh --dev --yes --skip-tests --all
+
+      - name: Run Bruno API Regression Suite (Deploy Environment)
+        if: ${{ inputs.run-regression != false }}
+        run: ./regression.sh deploy
+
+      - name: Upload Bruno Deploy Regression Results
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: bruno-deploy-regression-reports
+          path: build/reports/bruno/
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Teardown Deployed Stack
+        if: always()
+        run: |
+          ./deploy/deploy.sh down all --dev -v

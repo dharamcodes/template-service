@@ -1,0 +1,115 @@
+name: Security Scanning (CodeQL & Trivy)
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+  pull_request:
+    branches:
+      - main
+      - develop
+  schedule:
+    - cron: '0 3 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+jobs:
+  codeql:
+    name: CodeQL SAST (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - language: 'java-kotlin'
+            build-mode: 'manual'
+          - language: 'actions'
+            build-mode: 'none'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Java and Gradle
+        if: matrix.language == 'java-kotlin'
+        uses: ./.github/actions/setup-java-gradle
+        with:
+          # CodeQL 2.27.x supports Java 7-26; JDK 27 javac fails extraction with no-source-code-seen.
+          # Build with Temurin 25 LTS for CodeQL SAST until CodeQL adds Java 27 support.
+          java-version: '25'
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+          queries: security-extended
+
+      - name: Build Java Project
+        if: matrix.language == 'java-kotlin'
+        shell: bash
+        run: |
+          cat <<'EOF' > "${RUNNER_TEMP}/codeql-java25.init.gradle"
+          allprojects {
+              afterEvaluate {
+                  def javaExt = extensions.findByType(org.gradle.api.plugins.JavaPluginExtension)
+                  if (javaExt != null) {
+                      javaExt.toolchain.languageVersion.set(org.gradle.jvm.toolchain.JavaLanguageVersion.of(25))
+                  }
+              }
+          }
+          EOF
+          ./gradlew clean compileJava \
+            --init-script "${RUNNER_TEMP}/codeql-java25.init.gradle" \
+            --no-daemon --no-build-cache --no-configuration-cache
+
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          category: '/language:${{ matrix.language }}'
+          upload: false
+          output: sarif-results
+
+      - name: Upload CodeQL SARIF Artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: codeql-sarif-${{ matrix.language }}
+          path: sarif-results/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  trivy-fs-and-iac:
+    name: Trivy Filesystem & IaC Security Scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run Trivy Vulnerability, Secret & Misconfiguration Scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: 'fs'
+          scan-ref: '.'
+          scanners: 'vuln,secret,misconfig'
+          severity: 'CRITICAL,HIGH'
+          ignore-unfixed: true
+          exit-code: '1'
+          format: 'table'

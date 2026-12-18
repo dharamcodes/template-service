@@ -1,0 +1,38 @@
+app:
+  mongodb:
+    index:
+      enabled: true
+      definitions:
+        - collection: accounts
+          name: uniq_account_identifier
+          unique: true
+          keys:
+            - field: identifier
+              direction: 1
+        - collection: accounts
+          name: uniq_account_active_email
+          unique: true
+          partialFilter:
+            isActive: true
+          keys:
+            - field: email
+              direction: 1
+        - collection: identities
+          name: uniq_auth_username
+          unique: true
+          keys:
+            - field: userName
+              direction: 1
+        - collection: password_reset_tokens
+          name: uniq_reset_token_hash
+          unique: true
+          keys:
+            - field: tokenHash
+              direction: 1
+        - collection: password_reset_tokens
+          name: ttl_reset_token_expires_at
+          unique: false
+          expireAfterSeconds: 0
+          keys:
+            - field: expiresAt
+              direction: 1

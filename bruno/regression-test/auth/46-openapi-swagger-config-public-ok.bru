@@ -1,0 +1,35 @@
+meta {
+  name: 46 - Swagger Config Public Endpoint (200)
+  type: http
+  seq: 50
+}
+
+get {
+  url: {{baseUrl}}/api-docs/swagger-config
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.urls: isArray
+  res.body.operationsSorter: eq method
+}
+
+tests {
+  test("returns 200 OK with configured OpenAPI spec URLs", function() {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body.urls).to.be.an('array').and.not.be.empty;
+    body.urls.forEach((entry) => {
+      expect(entry.name).to.be.a('string').and.not.be.empty;
+      expect(entry.url).to.be.a('string').and.not.be.empty;
+    });
+    const urls = body.urls.map((entry) => entry.url);
+    expect(urls).to.deep.equal([
+      "/docs/openapi.json",
+      "/docs/auth-api.json",
+      "/docs/account-api.json"
+    ]);
+  });
+}

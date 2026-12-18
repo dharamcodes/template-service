@@ -1,0 +1,10 @@
+# Dev-only override layered by deploy.sh --dev to expose the Actuator management
+# port strictly on host loopback (127.0.0.1) for local verification and Bruno regression,
+# and keep the seeded dev super-user password aligned across existing volumes.
+# Never loaded in --prod deployments (where management port 8082 stays internal-only).
+services:
+  app:
+    ports:
+      - "127.0.0.1:${MANAGEMENT_SERVER_PORT:-8082}:${MANAGEMENT_SERVER_PORT:-8082}"
+    environment:
+      - DEFAULT_ADMIN_SYNC_PASSWORD=${DEFAULT_ADMIN_SYNC_PASSWORD:-true}

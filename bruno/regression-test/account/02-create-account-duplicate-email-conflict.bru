@@ -1,0 +1,39 @@
+meta {
+  name: 02 - Create Account Duplicate Email Conflict (409)
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/v1/account
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{secondaryJwtToken}}
+}
+
+body:json {
+  {
+    "name": "Duplicate Email Account",
+    "email": "{{accountEmail}}",
+    "phoneNumber": 9876500001,
+    "isActive": true
+  }
+}
+
+assert {
+  res.status: eq 409
+  res.body.errorCode: eq E0006
+  res.body.message: isString
+  res.body.timestamp: isString
+}
+
+tests {
+  const path = require('path');
+  const config = require(path.resolve(bru.cwd(), 'configuration.js'));
+  test("returns 409 Conflict with E0006 on duplicate email", function() {
+    config.assertErrorResponse(expect, res, 409, "E0006");
+  });
+}

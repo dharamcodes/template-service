@@ -1,0 +1,43 @@
+name: 'Setup Bruno CLI'
+description: 'Installs Node.js, installs pinned @usebruno/cli from bruno/package-lock.json, and validates Bruno CLI availability.'
+
+inputs:
+  node-version:
+    description: 'Node.js runtime version'
+    required: false
+    default: '22'
+  bruno-version:
+    description: 'Pinned fallback Bruno CLI package version when package-lock.json is absent'
+    required: false
+    default: '@usebruno/cli@3.2.0'
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Setup Node.js for Bruno CLI
+      uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      with:
+        node-version: ${{ inputs.node-version }}
+
+    - name: Install Pinned Bruno CLI
+      shell: bash
+      env:
+        BRUNO_VERSION: ${{ inputs.bruno-version }}
+      run: |
+        if [[ -f "bruno/package-lock.json" ]]; then
+          (cd bruno && npm ci --ignore-scripts)
+          echo "${PWD}/bruno/node_modules/.bin" >> "${GITHUB_PATH}"
+          echo "Bruno CLI $(bruno/node_modules/.bin/bru --version) installed from lockfile."
+        else
+          npm install --global --ignore-scripts "${BRUNO_VERSION}"
+          echo "Bruno CLI $(bru --version) installed and validated successfully."
+        fi
+
+    - name: Static Guard Against Disallowed Node Modules in Bruno Scripts
+      shell: bash
+      run: |
+        if grep -rnE "require\(['\"](child_process|fs|os|net|http|https|vm|dgram|cluster)['\"]\)|\beval\s*\(|\bnew\s+Function\b" bruno/; then
+          echo "::error::Disallowed Node.js module or dynamic code execution detected in bruno/ scripts."
+          exit 1
+        fi
+        echo "Bruno script static security check passed."

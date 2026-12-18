@@ -1,0 +1,492 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Template Service Account Detail API",
+    "version": "1.0.0",
+    "description": "User Profile and Account Detail Management API with server-generated Crockford Base32 identifiers and multi-tenant isolation."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8081",
+      "description": "Local development environment"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Account",
+      "description": "Account profile management"
+    }
+  ],
+  "paths": {
+    "/api/v1/account": {
+      "post": {
+        "summary": "Create Account Detail",
+        "description": "Creates a new user profile record with a server-generated 80-bit Crockford Base32 identifier (client-supplied identifier and isActive fields are ignored).",
+        "operationId": "createAccount",
+        "tags": [
+          "Account"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountRequest"
+              },
+              "example": {
+                "name": "Alex Trader",
+                "email": "trader@example.com",
+                "phoneNumber": 9876543210
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Account detail created successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountResponse"
+                },
+                "example": {
+                  "name": "Alex Trader",
+                  "email": "trader@example.com",
+                  "identifier": "A4U7K9M2NP4Q6R8ST2V",
+                  "phoneNumber": 9876543210,
+                  "isActive": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                },
+                "example": {
+                  "errorCode": "E0039",
+                  "message": "Validation failed.",
+                  "timestamp": "2026-11-30T08:00:00Z"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized: Missing, invalid, or expired JWT Bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                },
+                "example": {
+                  "errorCode": "E0013",
+                  "message": "Invalid token.",
+                  "timestamp": "2026-11-30T08:00:00Z"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "User not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                },
+                "example": {
+                  "errorCode": "E0012",
+                  "message": "User not found.",
+                  "timestamp": "2026-11-30T08:00:00Z"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Resource conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                },
+                "example": {
+                  "errorCode": "E0006",
+                  "message": "Data already exists.",
+                  "timestamp": "2026-11-30T08:00:00Z"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/{identifier}": {
+      "get": {
+        "summary": "Get Account Detail by Identifier",
+        "description": "Fetches user profile information using the unique Base32 account identifier. Returns uniform 404 for absent or unowned identifiers.",
+        "operationId": "getAccount",
+        "tags": [
+          "Account"
+        ],
+        "parameters": [
+          {
+            "name": "identifier",
+            "in": "path",
+            "required": true,
+            "description": "Unique Base32 account identifier",
+            "schema": {
+              "type": "string"
+            },
+            "example": "A4U7K9M2NP4Q6R8ST2V"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Account details retrieved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountResponse"
+                },
+                "example": {
+                  "name": "Alex Trader",
+                  "email": "trader@example.com",
+                  "identifier": "A4U7K9M2NP4Q6R8ST2V",
+                  "phoneNumber": 9876543210,
+                  "isActive": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                },
+                "example": {
+                  "errorCode": "E0001",
+                  "message": "Invalid parameter.",
+                  "timestamp": "2026-11-30T08:00:00Z"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized: Missing, invalid, or expired JWT Bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                },
+                "example": {
+                  "errorCode": "E0013",
+                  "message": "Invalid token.",
+                  "timestamp": "2026-11-30T08:00:00Z"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                },
+                "example": {
+                  "errorCode": "E0004",
+                  "message": "Data not found.",
+                  "timestamp": "2026-11-30T08:00:00Z"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Update Account Detail",
+        "description": "Updates profile details for an active owned account. Non-admins cannot update deactivated accounts or change isActive.",
+        "operationId": "updateAccountDetails",
+        "tags": [
+          "Account"
+        ],
+        "parameters": [
+          {
+            "name": "identifier",
+            "in": "path",
+            "required": true,
+            "description": "Unique Base32 account identifier",
+            "schema": {
+              "type": "string"
+            },
+            "example": "A4U7K9M2NP4Q6R8ST2V"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountRequest"
+              },
+              "example": {
+                "name": "Alex Trader Updated",
+                "email": "trader.updated@example.com",
+                "phoneNumber": 9876543210
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Account updated successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountResponse"
+                },
+                "example": {
+                  "name": "Alex Trader Updated",
+                  "email": "trader.updated@example.com",
+                  "identifier": "A4U7K9M2NP4Q6R8ST2V",
+                  "phoneNumber": 9876543210,
+                  "isActive": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                },
+                "example": {
+                  "errorCode": "E0039",
+                  "message": "Validation failed.",
+                  "timestamp": "2026-11-30T08:00:00Z"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized: Missing, invalid, or expired JWT Bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                },
+                "example": {
+                  "errorCode": "E0013",
+                  "message": "Invalid token.",
+                  "timestamp": "2026-11-30T08:00:00Z"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden: Insufficient permissions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                },
+                "example": {
+                  "errorCode": "E0005",
+                  "message": "Access denied.",
+                  "timestamp": "2026-11-30T08:00:00Z"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                },
+                "example": {
+                  "errorCode": "E0004",
+                  "message": "Data not found.",
+                  "timestamp": "2026-11-30T08:00:00Z"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Resource conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                },
+                "example": {
+                  "errorCode": "E0006",
+                  "message": "Data already exists.",
+                  "timestamp": "2026-11-30T08:00:00Z"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Deactivate Account",
+        "description": "Soft deactivates the owned account record associated with the identifier.",
+        "operationId": "deactivateAccount",
+        "tags": [
+          "Account"
+        ],
+        "parameters": [
+          {
+            "name": "identifier",
+            "in": "path",
+            "required": true,
+            "description": "Unique Base32 account identifier",
+            "schema": {
+              "type": "string"
+            },
+            "example": "A4U7K9M2NP4Q6R8ST2V"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Account deactivated successfully"
+          },
+          "401": {
+            "description": "Unauthorized: Missing, invalid, or expired JWT Bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                },
+                "example": {
+                  "errorCode": "E0013",
+                  "message": "Invalid token.",
+                  "timestamp": "2026-11-30T08:00:00Z"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                },
+                "example": {
+                  "errorCode": "E0004",
+                  "message": "Data not found.",
+                  "timestamp": "2026-11-30T08:00:00Z"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AccountRequest": {
+        "type": "object",
+        "required": [
+          "name",
+          "email",
+          "phoneNumber"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "example": "Alex Trader"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 254,
+            "example": "trader@example.com"
+          },
+          "phoneNumber": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1000000000,
+            "maximum": 999999999999,
+            "example": 9876543210
+          },
+          "isActive": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "example": true
+          }
+        }
+      },
+      "AccountResponse": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Alex Trader"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "example": "trader@example.com"
+          },
+          "identifier": {
+            "type": "string",
+            "example": "A4U7K9M2NP4Q6R8ST2V"
+          },
+          "phoneNumber": {
+            "type": "integer",
+            "format": "int64",
+            "example": 9876543210
+          },
+          "isActive": {
+            "type": "boolean",
+            "example": true
+          }
+        }
+      },
+      "AppErrorModel": {
+        "type": "object",
+        "properties": {
+          "errorCode": {
+            "type": "string",
+            "example": "E0001"
+          },
+          "message": {
+            "type": "string",
+            "example": "Invalid parameter."
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-11-30T08:00:00Z"
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    }
+  },
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ]
+}

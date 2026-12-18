@@ -1,0 +1,36 @@
+meta {
+  name: 17 - Update Auth Cross-User Forbidden (403)
+  type: http
+  seq: 20
+}
+
+put {
+  url: {{baseUrl}}/api/v1/auth/update/{{secondaryUser}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{jwtToken}}
+}
+
+body:json {
+  {
+    "email": "hijack@example.com"
+  }
+}
+
+assert {
+  res.status: eq 403
+  res.body.errorCode: eq E0005
+  res.body.message: isString
+  res.body.timestamp: isString
+}
+
+tests {
+  const path = require('path');
+  const config = require(path.resolve(bru.cwd(), 'configuration.js'));
+  test("blocks cross-user auth update with 403 Forbidden", function() {
+    config.assertErrorResponse(expect, res, 403, "E0005");
+  });
+}

@@ -1,0 +1,30 @@
+meta {
+  name: 30 - Deactivated User Token Rejected (401)
+  type: http
+  seq: 34
+}
+
+get {
+  url: {{baseUrl}}/api/v1/auth/find/{{disposableUser}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{disposableJwtToken}}
+}
+
+assert {
+  res.status: eq 401
+  res.body.errorCode: eq E0033
+  res.body.message: isString
+  res.body.timestamp: isString
+}
+
+tests {
+  const path = require('path');
+  const config = require(path.resolve(bru.cwd(), 'configuration.js'));
+  test("rejects token for deactivated account with 401 E0033", function() {
+    config.assertErrorResponse(expect, res, 401, "E0033");
+  });
+}

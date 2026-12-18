@@ -1,0 +1,41 @@
+meta {
+  name: 00 - Login Admin User (200)
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/v1/auth/login
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "userName": "{{adminUser}}",
+    "password": "{{adminPassword}}"
+  }
+}
+
+script:post-response {
+  const path = require('path');
+  const config = require(path.resolve(bru.cwd(), 'configuration.js'));
+  config.storeAuthToken(bru, res, "adminJwtToken");
+}
+
+assert {
+  res.status: eq 200
+  res.body.userName: isString
+  res.body.token: isString
+}
+
+tests {
+  const path = require('path');
+  const config = require(path.resolve(bru.cwd(), 'configuration.js'));
+  test("authenticates ephemeral admin user and caches adminJwtToken in memory", function() {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body.token).to.match(/^[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+$/);
+    expect(config.getShared(bru, "adminJwtToken")).to.equal(body.token);
+  });
+}

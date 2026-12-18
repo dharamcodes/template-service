@@ -1,0 +1,48 @@
+meta {
+  name: 28 - Create Account Reusing Deactivated Email (200)
+  type: http
+  seq: 28
+}
+
+post {
+  url: {{baseUrl}}/api/v1/account
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{jwtToken}}
+}
+
+body:json {
+  {
+    "name": "Reused Email Account",
+    "email": "{{accountUpdatedEmail}}",
+    "phoneNumber": 9876543212,
+    "isActive": true
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.identifier: isString
+  res.body.name: eq Reused Email Account
+  res.body.email: isString
+  res.body.phoneNumber: eq 9876543212
+  res.body.isActive: eq true
+}
+
+tests {
+  const path = require('path');
+  const config = require(path.resolve(bru.cwd(), 'configuration.js'));
+  test("allows creating new active account with email of deactivated account", function() {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body.name).to.equal("Reused Email Account");
+    expect(body.email).to.equal(config.getShared(bru, "accountUpdatedEmail"));
+    expect(body.phoneNumber).to.equal(9876543212);
+    expect(body.identifier).to.match(/^A4U[0-9A-HJKMNP-TV-Z]{16}$/);
+    expect(body.identifier).to.not.equal(config.getShared(bru, "accountIdentifier"));
+    expect(body.isActive).to.equal(true);
+  });
+}

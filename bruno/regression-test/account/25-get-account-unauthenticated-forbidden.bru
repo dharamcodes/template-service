@@ -1,0 +1,26 @@
+meta {
+  name: 25 - Get Account Unauthenticated Unauthorized (401)
+  type: http
+  seq: 25
+}
+
+get {
+  url: {{baseUrl}}/api/v1/account/{{accountIdentifier}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 401
+  res.body.errorCode: eq E0013
+  res.body.message: isString
+  res.body.timestamp: isString
+}
+
+tests {
+  const path = require('path');
+  const config = require(path.resolve(bru.cwd(), 'configuration.js'));
+  test("rejects unauthenticated request with 401 Unauthorized (E0013)", function() {
+    config.assertErrorResponse(expect, res, 401, "E0013");
+  });
+}

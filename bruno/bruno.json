@@ -1,0 +1,15 @@
+{
+  "version": "1",
+  "name": "Template Service Collection",
+  "type": "collection",
+  "scripts": {
+    "filesystemAccess": {
+      "allow": true
+    }
+  },
+  "ignore": [
+    "node_modules",
+    ".git",
+    "reports"
+  ]
+}

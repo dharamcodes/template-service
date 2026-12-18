@@ -1,0 +1,28 @@
+name: 'Setup Testcontainers & Docker Environment'
+description: 'Verifies Docker daemon readiness and pre-pulls MongoDB container images for Testcontainers and regression testing.'
+
+inputs:
+  mongo-image:
+    description: 'MongoDB container image to pre-pull'
+    required: false
+    default: 'mongo:7.0'
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Verify Docker Daemon Readiness
+      shell: bash
+      run: |
+        if ! docker info >/dev/null 2>&1; then
+          echo "::error::Docker daemon is not available. Please ensure Docker is running."
+          exit 1
+        fi
+        echo "Docker daemon is ready."
+
+    - name: Pre-pull MongoDB Container Image
+      shell: bash
+      env:
+        MONGO_IMAGE: ${{ inputs.mongo-image }}
+      run: |
+        echo "Pre-pulling MongoDB image: ${MONGO_IMAGE}..."
+        docker pull "${MONGO_IMAGE}"

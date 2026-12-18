@@ -1,0 +1,27 @@
+meta {
+  name: Update User Auth Details
+  type: http
+  seq: 4
+}
+
+put {
+  url: {{baseUrl}}/api/v1/auth/update/{{primaryUser}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{jwtToken}}
+}
+
+body:json {
+  {
+    "email": "{{primaryEmail}}",
+    "currentPassword": "{{primaryPassword}}",
+    "password": "{{primaryUpdatedPassword}}"
+  }
+}
+
+docs {
+  Updates email and/or password for the target user (owner with currentPassword or authorized ADMIN).
+}

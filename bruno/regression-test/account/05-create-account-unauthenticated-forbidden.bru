@@ -1,0 +1,35 @@
+meta {
+  name: 05 - Create Account Unauthenticated Unauthorized (401)
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/api/v1/account
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "name": "Unauthenticated Account",
+    "email": "unauth_{{runId}}@example.com",
+    "phoneNumber": 9876543210,
+    "isActive": true
+  }
+}
+
+assert {
+  res.status: eq 401
+  res.body.errorCode: eq E0013
+  res.body.message: isString
+  res.body.timestamp: isString
+}
+
+tests {
+  const path = require('path');
+  const config = require(path.resolve(bru.cwd(), 'configuration.js'));
+  test("rejects unauthenticated request with 401 Unauthorized (E0013)", function() {
+    config.assertErrorResponse(expect, res, 401, "E0013");
+  });
+}

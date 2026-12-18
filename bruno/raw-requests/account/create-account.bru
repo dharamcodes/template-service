@@ -1,0 +1,36 @@
+meta {
+  name: Create Account
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/v1/account
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{jwtToken}}
+}
+
+body:json {
+  {
+    "name": "Manual Test Account",
+    "email": "{{accountEmail}}",
+    "phoneNumber": {{accountPhone}},
+    "isActive": true
+  }
+}
+
+script:post-response {
+  const path = require('path');
+  const config = require(path.resolve(bru.cwd(), 'configuration.js'));
+  if (res.getStatus() === 200 && res.getBody() && res.getBody().identifier) {
+    config.setShared(bru, "accountIdentifier", res.getBody().identifier);
+  }
+}
+
+docs {
+  Creates an AccountDetail entity (auto-generates Base32 A4U identifier when omitted).
+}

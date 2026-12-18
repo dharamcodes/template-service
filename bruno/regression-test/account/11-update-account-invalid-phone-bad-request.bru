@@ -1,0 +1,38 @@
+meta {
+  name: 11 - Update Account Invalid Phone Bad Request (400)
+  type: http
+  seq: 11
+}
+
+put {
+  url: {{baseUrl}}/api/v1/account/{{accountIdentifier}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{jwtToken}}
+}
+
+body:json {
+  {
+    "name": "Primary Test Account Updated",
+    "email": "{{accountUpdatedEmail}}",
+    "phoneNumber": 12345,
+    "isActive": true
+  }
+}
+
+assert {
+  res.status: eq 400
+  res.body.timestamp: isString
+}
+
+tests {
+  test("returns 400 Bad Request with timestamp on invalid phone number", function() {
+    expect(res.getStatus()).to.equal(400);
+    const body = res.getBody();
+    expect(body).to.be.an('object');
+    expect(body.timestamp).to.be.a('string').and.not.be.empty;
+  });
+}

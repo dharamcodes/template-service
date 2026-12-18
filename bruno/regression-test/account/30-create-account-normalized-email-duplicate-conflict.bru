@@ -1,0 +1,47 @@
+meta {
+  name: 30 - Create Account Case-Insensitive Duplicate Email Conflict (409 E0006)
+  type: http
+  seq: 30
+}
+
+post {
+  url: {{baseUrl}}/api/v1/account
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{jwtToken}}
+}
+
+script:pre-request {
+  const path = require('path');
+  const config = require(path.resolve(bru.cwd(), 'configuration.js'));
+  const email = config.getShared(bru, "accountUpdatedEmail");
+  config.setShared(bru, "accountUpperEmail", email.toUpperCase());
+}
+
+body:json {
+  {
+    "name": "Uppercase Duplicate Email",
+    "email": "{{accountUpperEmail}}",
+    "phoneNumber": 9876543213,
+    "isActive": true
+  }
+}
+
+assert {
+  res.status: eq 409
+  res.body.errorCode: eq E0006
+  res.body.message: eq Data already exists.
+  res.body.timestamp: isString
+}
+
+tests {
+  const path = require('path');
+  const config = require(path.resolve(bru.cwd(), 'configuration.js'));
+  test("normalizes email case and rejects duplicate active email with 409 E0006", function() {
+    config.assertErrorResponse(expect, res, 409, "E0006");
+    expect(res.getBody().message).to.equal("Data already exists.");
+  });
+}

@@ -1,0 +1,25 @@
+meta {
+  name: 28 - Deactivate Own Disposable User (202)
+  type: http
+  seq: 32
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/auth/deactivate/{{disposableUser}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{disposableJwtToken}}
+}
+
+assert {
+  res.status: eq 202
+}
+
+tests {
+  test("deactivates own account with 202 Accepted", function() {
+    expect(res.getStatus()).to.equal(202);
+  });
+}

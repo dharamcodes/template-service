@@ -1,0 +1,43 @@
+meta {
+  name: 02 - Signup Secondary User (200)
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/v1/auth/signup
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "email": "{{secondaryEmail}}",
+    "userName": "{{secondaryUser}}",
+    "password": "{{secondaryPassword}}",
+    "role": "APP_USER",
+    "isActive": true
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.userName: isString
+  res.body.role: eq APP_USER
+  res.body.isActive: eq true
+}
+
+tests {
+  const path = require('path');
+  const config = require(path.resolve(bru.cwd(), 'configuration.js'));
+  test("status is 200 OK", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("creates secondary APP_USER account with mandatory fields", function() {
+    const body = res.getBody();
+    expect(body.userName).to.equal(config.getShared(bru, "secondaryUser"));
+    expect(body.role).to.equal("APP_USER");
+    expect(body.isActive).to.equal(true);
+    expect(body.password).to.be.undefined;
+  });
+}

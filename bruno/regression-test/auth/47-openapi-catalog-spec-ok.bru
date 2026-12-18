@@ -1,0 +1,30 @@
+meta {
+  name: 47 - OpenAPI Unified Catalog Spec (200)
+  type: http
+  seq: 51
+}
+
+get {
+  url: {{baseUrl}}/docs/openapi.json
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.openapi: eq 3.1.0
+  res.body.info.title: eq Template Service API Catalog
+  res.body.info.version: isString
+}
+
+tests {
+  test("serves unified OpenAPI 3.1 catalog spec with 200 OK", function() {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body.openapi).to.equal("3.1.0");
+    expect(body.info.title).to.equal("Template Service API Catalog");
+    expect(body.paths).to.be.an('object').and.not.be.empty;
+    expect(body.components.schemas).to.be.an('object').and.not.be.empty;
+    expect(body.components.securitySchemes.bearerAuth).to.be.an('object');
+  });
+}

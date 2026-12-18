@@ -1,0 +1,26 @@
+meta {
+  name: 31 - Actuator Health Public Endpoint (200)
+  type: http
+  seq: 35
+}
+
+get {
+  url: {{managementUrl}}/actuator/health
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq UP
+}
+
+tests {
+  test("health endpoint is publicly reachable and UP without leaking details", function() {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body.status).to.equal("UP");
+    expect(body.components).to.be.undefined;
+    expect(res.getResponseTime()).to.be.below(5000);
+  });
+}

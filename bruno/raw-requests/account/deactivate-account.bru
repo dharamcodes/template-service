@@ -1,0 +1,19 @@
+meta {
+  name: Deactivate Account
+  type: http
+  seq: 4
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/account/{{accountIdentifier}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{jwtToken}}
+}
+
+docs {
+  Soft-deactivates an owned AccountDetail by setting isActive to false.
+}

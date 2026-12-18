@@ -1,0 +1,30 @@
+meta {
+  name: 25 - Deactivate Cross-User Forbidden (403)
+  type: http
+  seq: 29
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/auth/deactivate/{{primaryUser}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{secondaryJwtToken}}
+}
+
+assert {
+  res.status: eq 403
+  res.body.errorCode: eq E0005
+  res.body.message: isString
+  res.body.timestamp: isString
+}
+
+tests {
+  const path = require('path');
+  const config = require(path.resolve(bru.cwd(), 'configuration.js'));
+  test("returns 403 Forbidden with E0005 for cross-user deactivation", function() {
+    config.assertErrorResponse(expect, res, 403, "E0005");
+  });
+}

@@ -1,0 +1,24 @@
+spring:
+  application:
+    name: template-service
+  profiles:
+    active: test
+  config:
+    import:
+      - "optional:classpath:config/index-config.yml"
+      - "optional:classpath:config/springdoc-config.yml"
+  cloud:
+    vault:
+      enabled: false
+
+app:
+  security:
+    jwt:
+      expiration-minutes: 60
+      reset-password-expiry: 15
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus

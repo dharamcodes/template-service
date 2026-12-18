@@ -1,0 +1,29 @@
+meta {
+  name: 49 - OpenAPI Account Spec (200)
+  type: http
+  seq: 53
+}
+
+get {
+  url: {{baseUrl}}/docs/account-api.json
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.openapi: eq 3.1.0
+  res.body.info.title: eq Template Service Account Detail API
+  res.body.info.version: isString
+}
+
+tests {
+  test("serves Account OpenAPI 3.1 spec with 200 OK", function() {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body.openapi).to.equal("3.1.0");
+    expect(body.info.title).to.equal("Template Service Account Detail API");
+    expect(body.paths).to.be.an('object').and.not.be.empty;
+    expect(body.components.schemas.AppErrorModel).to.be.an('object');
+  });
+}

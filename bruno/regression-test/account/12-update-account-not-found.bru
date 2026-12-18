@@ -1,0 +1,39 @@
+meta {
+  name: 12 - Update Account Not Found (404)
+  type: http
+  seq: 12
+}
+
+put {
+  url: {{baseUrl}}/api/v1/account/A4U000000000000
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{jwtToken}}
+}
+
+body:json {
+  {
+    "name": "Missing Account",
+    "email": "missing_{{runId}}@example.com",
+    "phoneNumber": 9876543210,
+    "isActive": true
+  }
+}
+
+assert {
+  res.status: eq 404
+  res.body.errorCode: eq E0004
+  res.body.message: isString
+  res.body.timestamp: isString
+}
+
+tests {
+  const path = require('path');
+  const config = require(path.resolve(bru.cwd(), 'configuration.js'));
+  test("returns 404 Not Found with E0004 for unknown account update", function() {
+    config.assertErrorResponse(expect, res, 404, "E0004");
+  });
+}

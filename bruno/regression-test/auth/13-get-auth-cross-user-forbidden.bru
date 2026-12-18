@@ -1,0 +1,30 @@
+meta {
+  name: 13 - Get Auth Cross-User Forbidden (403)
+  type: http
+  seq: 14
+}
+
+get {
+  url: {{baseUrl}}/api/v1/auth/find/{{secondaryUser}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{jwtToken}}
+}
+
+assert {
+  res.status: eq 403
+  res.body.errorCode: eq E0005
+  res.body.message: isString
+  res.body.timestamp: isString
+}
+
+tests {
+  const path = require('path');
+  const config = require(path.resolve(bru.cwd(), 'configuration.js'));
+  test("blocks cross-user auth lookup with 403 Forbidden", function() {
+    config.assertErrorResponse(expect, res, 403, "E0005");
+  });
+}

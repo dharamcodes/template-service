@@ -1,0 +1,25 @@
+meta {
+  name: Actuator Prometheus Metrics
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{managementUrl}}/actuator/prometheus
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{adminJwtToken}}
+}
+
+docs {
+  Exposes OpenMetrics / Prometheus scrape metrics for observability monitoring.
+  Requires APP_ADMIN or SUPER_USER on the public API port (unauthenticated scrape is permitted only on the internal management port).
+
+  Status Codes:
+  - 200 OK: Prometheus text/plain metrics payload returned.
+  - 401 Unauthorized: Missing or invalid JWT token (E0013).
+  - 403 Forbidden: Authenticated caller lacks admin role (E0005).
+}

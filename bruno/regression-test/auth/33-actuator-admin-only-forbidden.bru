@@ -1,0 +1,30 @@
+meta {
+  name: 33 - Actuator Admin Discovery Forbidden for APP_USER (403)
+  type: http
+  seq: 37
+}
+
+get {
+  url: {{managementUrl}}/actuator
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{jwtToken}}
+}
+
+assert {
+  res.status: eq 403
+  res.body.errorCode: eq E0005
+  res.body.message: isString
+  res.body.timestamp: isString
+}
+
+tests {
+  const path = require('path');
+  const config = require(path.resolve(bru.cwd(), 'configuration.js'));
+  test("actuator admin discovery endpoint rejects non-admin APP_USER token with 403 E0005", function() {
+    config.assertErrorResponse(expect, res, 403, "E0005");
+  });
+}

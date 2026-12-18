@@ -1,0 +1,43 @@
+meta {
+  name: 14 - Update Own Auth Details (200)
+  type: http
+  seq: 15
+}
+
+put {
+  url: {{baseUrl}}/api/v1/auth/update/{{primaryUser}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{jwtToken}}
+}
+
+body:json {
+  {
+    "email": "{{primaryEmail}}",
+    "currentPassword": "{{primaryPassword}}",
+    "password": "{{primaryUpdatedPassword}}"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.userName: isString
+  res.body.role: eq APP_USER
+  res.body.isActive: eq true
+}
+
+tests {
+  const path = require('path');
+  const config = require(path.resolve(bru.cwd(), 'configuration.js'));
+  test("updates own auth details safely with 200 OK", function() {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body.userName).to.equal(config.getShared(bru, "primaryUser"));
+    expect(body.role).to.equal("APP_USER");
+    expect(body.isActive).to.equal(true);
+    expect(body.password).to.be.undefined;
+  });
+}

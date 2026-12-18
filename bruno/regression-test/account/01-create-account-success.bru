@@ -1,0 +1,59 @@
+meta {
+  name: 01 - Create Account Detail Auto Identifier (200)
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/v1/account
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{jwtToken}}
+}
+
+body:json {
+  {
+    "name": "Primary Test Account",
+    "email": "{{accountEmail}}",
+    "phoneNumber": {{accountPhone}},
+    "isActive": true
+  }
+}
+
+script:post-response {
+  const path = require('path');
+  const config = require(path.resolve(bru.cwd(), 'configuration.js'));
+  if (res.getStatus() === 200) {
+    const body = res.getBody();
+    if (body && body.identifier) {
+      config.setShared(bru, "accountIdentifier", body.identifier);
+    }
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.identifier: isString
+  res.body.name: isString
+  res.body.email: isString
+  res.body.phoneNumber: isNumber
+  res.body.isActive: eq true
+}
+
+tests {
+  const path = require('path');
+  const config = require(path.resolve(bru.cwd(), 'configuration.js'));
+  test("creates account with auto-generated Base32 A4U identifier and 200 OK", function() {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body.name).to.equal("Primary Test Account");
+    expect(body.email).to.equal(config.getShared(bru, "accountEmail"));
+    expect(body.phoneNumber).to.equal(Number(config.getShared(bru, "accountPhone")));
+    expect(body.identifier).to.match(/^A4U[0-9A-HJKMNP-TV-Z]{16}$/);
+    expect(body.isActive).to.equal(true);
+    expect(config.getShared(bru, "accountIdentifier")).to.equal(body.identifier);
+  });
+}

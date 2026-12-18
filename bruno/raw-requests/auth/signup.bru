@@ -1,0 +1,25 @@
+meta {
+  name: Signup User
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/v1/auth/signup
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "email": "{{primaryEmail}}",
+    "userName": "{{primaryUser}}",
+    "password": "{{primaryPassword}}",
+    "role": "APP_USER",
+    "isActive": true
+  }
+}
+
+docs {
+  Registers a new user account. Roles other than APP_USER require admin privileges.
+}

@@ -1,0 +1,29 @@
+server:
+  port: 8081
+
+spring:
+  mongodb:
+    database: test
+
+# Logging configuration
+logging:
+  level:
+    root: INFO
+    com.example.app: DEBUG
+    org.springframework: INFO
+    org.springframework.boot.context.config: DEBUG
+
+app:
+  security:
+    jwt:
+      secret: VGVzdE9ubHlKd3RTZWNyZXRLZXlGb3JUZW1wbGF0ZVNlcnZpY2UyNTZCaXRz
+    rate-limit:
+      enabled: true
+      max-requests: 1000
+      window-seconds: 60
+
+springdoc:
+  swagger-ui:
+    enabled: true
+  api-docs:
+    enabled: true

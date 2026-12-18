@@ -1,0 +1,38 @@
+meta {
+  name: 17 - Verify Deactivated Account Is Inactive (200)
+  type: http
+  seq: 17
+}
+
+get {
+  url: {{baseUrl}}/api/v1/account/{{accountIdentifier}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{jwtToken}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.identifier: isString
+  res.body.name: isString
+  res.body.email: isString
+  res.body.phoneNumber: isNumber
+  res.body.isActive: eq false
+}
+
+tests {
+  const path = require('path');
+  const config = require(path.resolve(bru.cwd(), 'configuration.js'));
+  test("returns deactivated account with isActive false", function() {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body.identifier).to.equal(config.getShared(bru, "accountIdentifier"));
+    expect(body.name).to.equal("Primary Test Account Updated");
+    expect(body.email).to.equal(config.getShared(bru, "accountUpdatedEmail"));
+    expect(body.phoneNumber).to.equal(9876543211);
+    expect(body.isActive).to.equal(false);
+  });
+}

@@ -1,0 +1,30 @@
+meta {
+  name: 09 - Get Account Cross-User Uniform Not Found (404)
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{baseUrl}}/api/v1/account/{{accountIdentifier}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{secondaryJwtToken}}
+}
+
+assert {
+  res.status: eq 404
+  res.body.errorCode: eq E0004
+  res.body.message: isString
+  res.body.timestamp: isString
+}
+
+tests {
+  const path = require('path');
+  const config = require(path.resolve(bru.cwd(), 'configuration.js'));
+  test("returns uniform 404 Not Found with E0004 for cross-user read (anti-oracle)", function() {
+    config.assertErrorResponse(expect, res, 404, "E0004");
+  });
+}

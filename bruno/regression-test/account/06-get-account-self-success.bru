@@ -1,0 +1,38 @@
+meta {
+  name: 06 - Get Own Account Detail Success (200)
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/api/v1/account/{{accountIdentifier}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{jwtToken}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.identifier: isString
+  res.body.name: isString
+  res.body.email: isString
+  res.body.phoneNumber: isNumber
+  res.body.isActive: eq true
+}
+
+tests {
+  const path = require('path');
+  const config = require(path.resolve(bru.cwd(), 'configuration.js'));
+  test("retrieves owned account detail with 200 OK", function() {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body.identifier).to.equal(config.getShared(bru, "accountIdentifier"));
+    expect(body.name).to.equal("Primary Test Account");
+    expect(body.email).to.equal(config.getShared(bru, "accountEmail"));
+    expect(body.phoneNumber).to.equal(Number(config.getShared(bru, "accountPhone")));
+    expect(body.isActive).to.equal(true);
+  });
+}

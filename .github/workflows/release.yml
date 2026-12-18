@@ -1,0 +1,247 @@
+name: Release Automation
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to build and publish (e.g. v1.0.0; must be on main)'
+        required: true
+        type: string
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  validate-version:
+    name: Validate Semantic Version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.semver.outputs.tag }}
+      version: ${{ steps.semver.outputs.version }}
+      gradle_version: ${{ steps.semver.outputs.gradle_version }}
+      major: ${{ steps.semver.outputs.major }}
+      minor: ${{ steps.semver.outputs.minor }}
+      patch: ${{ steps.semver.outputs.patch }}
+      major_minor: ${{ steps.semver.outputs.major_minor }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify Release Commit Is Reachable From main
+        shell: bash
+        run: |
+          git fetch --no-tags --depth=100 origin main:refs/remotes/origin/main
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::Release target commit must be an ancestor of origin/main."
+            exit 1
+          fi
+
+      - name: Validate Tag Format & Extract Version
+        id: semver
+        shell: bash
+        env:
+          RELEASE_TAG_INPUT: ${{ github.event.release.tag_name || inputs.tag }}
+        run: ./.github/scripts/release/generate-version.sh "${RELEASE_TAG_INPUT}"
+
+  test-and-verify:
+    name: Mandatory Quality & Tests
+    needs: validate-version
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.validate-version.outputs.tag }}
+          persist-credentials: false
+
+      - name: Setup Java and Gradle
+        uses: ./.github/actions/setup-java-gradle
+
+      - name: Run Code Quality Checks
+        run: ./.github/scripts/ci/run-code-quality.sh
+
+      - name: Setup Testcontainers & Docker Environment
+        uses: ./.github/actions/setup-testcontainer
+        with:
+          mongo-image: 'mongo:7.0'
+
+      - name: Setup Bruno CLI
+        uses: ./.github/actions/setup-bruno-cli
+        with:
+          node-version: '22'
+
+      - name: Run Test Suite
+        run: ./.github/scripts/ci/run-tests.sh
+
+      - name: Run Bruno API Regression Suite (CI TestContainer)
+        run: ./regression.sh ci
+
+  create-release:
+    name: Build Artifacts & Publish Release
+    needs:
+      - validate-version
+      - test-and-verify
+    environment: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    outputs:
+      jar_path: ${{ steps.build-jar.outputs.jar_path }}
+      jar_name: ${{ steps.build-jar.outputs.jar_name }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.validate-version.outputs.tag }}
+          persist-credentials: false
+
+      - name: Setup Java and Gradle
+        uses: ./.github/actions/setup-java-gradle
+
+      - name: Build Executable Application JAR
+        id: build-jar
+        shell: bash
+        run: |
+          ./.github/scripts/ci/build-application.sh
+          JAR_PATH=$(find build/libs -name "template-service-*.jar" ! -name "*-plain.jar" | head -n 1)
+          echo "jar_path=${JAR_PATH}" >> "${GITHUB_OUTPUT}"
+          echo "jar_name=$(basename "${JAR_PATH}")" >> "${GITHUB_OUTPUT}"
+
+      - name: Generate Release Notes & Changelog
+        id: notes
+        shell: bash
+        env:
+          DOCKER_NAMESPACE: ${{ vars.DOCKERHUB_NAMESPACE || 'template' }}
+          RELEASE_TAG: ${{ needs.validate-version.outputs.tag }}
+          RELEASE_VERSION: ${{ needs.validate-version.outputs.version }}
+          GRADLE_VERSION: ${{ needs.validate-version.outputs.gradle_version }}
+          MAJOR_MINOR: ${{ needs.validate-version.outputs.major_minor }}
+          JAR_NAME: ${{ steps.build-jar.outputs.jar_name }}
+        run: |
+          mkdir -p build
+          python3 - << 'EOF'
+          import os
+          ns = os.environ["DOCKER_NAMESPACE"]
+          img = f"{ns}/template-service"
+          tag = os.environ["RELEASE_TAG"]
+          ver = os.environ["RELEASE_VERSION"]
+          gver = os.environ["GRADLE_VERSION"]
+          mm = os.environ["MAJOR_MINOR"]
+          jar = os.environ["JAR_NAME"]
+          notes = (
+              f"# Template Service {tag}\n\n"
+              f"Official release **{tag}** of Template Service.\n\n"
+              f"### Container Images (Docker Hub)\n"
+              f"- `{img}:{gver}`\n"
+              f"- `{img}:{ver}`\n"
+              f"- `{img}:{tag}`\n"
+              f"- `{img}:{mm}`\n"
+              f"- `{img}:latest`\n\n"
+              f"### Attached Artifacts\n"
+              f"- Executable Spring Boot JAR: `{jar}`\n"
+          )
+          with open("build/release-notes.md", "w", encoding="utf-8") as f:
+              f.write(notes)
+          EOF
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
+        with:
+          tag_name: ${{ needs.validate-version.outputs.tag }}
+          name: Template Service ${{ needs.validate-version.outputs.tag }}
+          body_path: build/release-notes.md
+          append_body: true
+          files: ${{ steps.build-jar.outputs.jar_path }}
+          draft: false
+          prerelease: ${{ contains(needs.validate-version.outputs.tag, '-') }}
+          generate_release_notes: true
+
+  publish-docker-hub:
+    name: Build, Scan & Push Docker Image to Docker Hub
+    needs:
+      - validate-version
+      - test-and-verify
+      - create-release
+    environment: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.validate-version.outputs.tag }}
+          persist-credentials: false
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build Local Image for Vulnerability Scan
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: ./Dockerfile
+          load: true
+          tags: template-service:scan
+          build-args: |
+            APP_VERSION=${{ needs.validate-version.outputs.version }}
+            GIT_SHA=${{ github.sha }}
+
+      - name: Scan Release Container Image with Trivy
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: 'template-service:scan'
+          format: 'table'
+          exit-code: '1'
+          ignore-unfixed: true
+          severity: 'CRITICAL,HIGH'
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Extract Docker metadata for Docker Hub Release
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ vars.DOCKERHUB_NAMESPACE || secrets.DOCKERHUB_USERNAME || 'template' }}/template-service
+          tags: |
+            type=raw,value=${{ needs.validate-version.outputs.gradle_version }},enable=${{ needs.validate-version.outputs.gradle_version != '' }}
+            type=raw,value=${{ needs.validate-version.outputs.version }}
+            type=raw,value=${{ needs.validate-version.outputs.tag }}
+            type=raw,value=${{ needs.validate-version.outputs.major_minor }}
+            type=raw,value=latest
+
+      - name: Build and Push Docker Release Image to Docker Hub
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: ./Dockerfile
+          push: true
+          sbom: true
+          provenance: mode=max
+          build-args: |
+            APP_VERSION=${{ needs.validate-version.outputs.version }}
+            GIT_SHA=${{ github.sha }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

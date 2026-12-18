@@ -1,0 +1,50 @@
+meta {
+  name: 18 - Create Account Ignores Custom Identifier & Min Phone Boundary (200)
+  type: http
+  seq: 18
+}
+
+post {
+  url: {{baseUrl}}/api/v1/account
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{jwtToken}}
+}
+
+body:json {
+  {
+    "name": "Custom Identifier Account",
+    "email": "custom_acct_{{runId}}@example.com",
+    "identifier": "CUSTOM_{{runId}}",
+    "phoneNumber": 1000000000,
+    "isActive": true
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.identifier: isString
+  res.body.name: eq Custom Identifier Account
+  res.body.email: isString
+  res.body.phoneNumber: eq 1000000000
+  res.body.isActive: eq true
+}
+
+tests {
+  const path = require('path');
+  const config = require(path.resolve(bru.cwd(), 'configuration.js'));
+  test("ignores client-supplied identifier and assigns server Base32 ID at min phone boundary", function() {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    const runId = config.getShared(bru, "runId");
+    expect(body.identifier).to.match(/^A4U[0-9A-HJKMNP-TV-Z]{16}$/);
+    expect(body.identifier).to.not.equal(`CUSTOM_${runId}`);
+    expect(body.name).to.equal("Custom Identifier Account");
+    expect(body.email).to.equal(`custom_acct_${runId}@example.com`);
+    expect(body.phoneNumber).to.equal(1000000000);
+    expect(body.isActive).to.equal(true);
+  });
+}

@@ -1,0 +1,36 @@
+meta {
+  name: 03 - Signup Duplicate Username Conflict (409)
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/api/v1/auth/signup
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "email": "{{primaryEmail}}",
+    "userName": "{{primaryUser}}",
+    "password": "{{primaryPassword}}",
+    "role": "APP_USER",
+    "isActive": true
+  }
+}
+
+assert {
+  res.status: eq 409
+  res.body.errorCode: eq E0006
+  res.body.message: isString
+  res.body.timestamp: isString
+}
+
+tests {
+  const path = require('path');
+  const config = require(path.resolve(bru.cwd(), 'configuration.js'));
+  test("returns 409 Conflict with E0006", function() {
+    config.assertErrorResponse(expect, res, 409, "E0006");
+  });
+}

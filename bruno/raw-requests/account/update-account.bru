@@ -1,0 +1,28 @@
+meta {
+  name: Update Account
+  type: http
+  seq: 3
+}
+
+put {
+  url: {{baseUrl}}/api/v1/account/{{accountIdentifier}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{jwtToken}}
+}
+
+body:json {
+  {
+    "name": "Manual Test Account Updated",
+    "email": "{{accountUpdatedEmail}}",
+    "phoneNumber": 9876543211,
+    "isActive": true
+  }
+}
+
+docs {
+  Updates editable fields for an owned AccountDetail (identifier remains immutable).
+}

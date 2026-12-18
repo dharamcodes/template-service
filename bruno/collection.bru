@@ -1,0 +1,8 @@
+script:pre-request {
+  const path = require('path');
+  if (path && !path.join && path.resolve) {
+    path.join = (...args) => path.resolve(...args);
+  }
+  const config = require(path.resolve(bru.cwd(), 'configuration.js'));
+  config.initVariables(bru);
+}

@@ -1,0 +1,19 @@
+meta {
+  name: Find User Auth Details
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/v1/auth/find/{{primaryUser}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{jwtToken}}
+}
+
+docs {
+  Retrieves authentication details for the authenticated user (or any user when ADMIN).
+}

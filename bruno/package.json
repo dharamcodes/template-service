@@ -1,0 +1,9 @@
+{
+  "name": "template-service-bruno",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Pinned Bruno CLI runner dependencies for Template Service regression suites",
+  "devDependencies": {
+    "@usebruno/cli": "4.4.0"
+  }
+}

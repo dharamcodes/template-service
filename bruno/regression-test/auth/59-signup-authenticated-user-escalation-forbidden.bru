@@ -1,0 +1,39 @@
+meta {
+  name: 59 - Signup Authenticated Non-Admin Privilege Escalation Forbidden (403)
+  type: http
+  seq: 60
+}
+
+post {
+  url: {{baseUrl}}/api/v1/auth/signup
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{jwtToken}}
+}
+
+body:json {
+  {
+    "userName": "esc_user_{{runId}}",
+    "email": "esc_user_{{runId}}@example.com",
+    "password": "{{primaryPassword}}",
+    "role": "APP_ADMIN"
+  }
+}
+
+assert {
+  res.status: eq 403
+  res.body.errorCode: eq E0005
+  res.body.message: isString
+  res.body.timestamp: isString
+}
+
+tests {
+  const path = require('path');
+  const config = require(path.resolve(bru.cwd(), 'configuration.js'));
+  test("blocks authenticated APP_USER from provisioning APP_ADMIN account with 403 E0005", function() {
+    config.assertErrorResponse(expect, res, 403, "E0005");
+  });
+}

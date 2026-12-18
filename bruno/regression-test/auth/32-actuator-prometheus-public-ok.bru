@@ -1,0 +1,28 @@
+meta {
+  name: 32 - Actuator Prometheus Admin Authorized (200)
+  type: http
+  seq: 36
+}
+
+get {
+  url: {{managementUrl}}/actuator/prometheus
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{adminJwtToken}}
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("actuator/prometheus is accessible to authenticated ADMIN on public port", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("actuator/prometheus response is OpenMetrics text format", function() {
+    expect(res.getHeader("content-type")).to.match(/text\/plain/);
+  });
+}

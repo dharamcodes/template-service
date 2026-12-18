@@ -1,0 +1,38 @@
+meta {
+  name: 22 - Create Account Long Phone Bad Request (400)
+  type: http
+  seq: 22
+}
+
+post {
+  url: {{baseUrl}}/api/v1/account
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{jwtToken}}
+}
+
+body:json {
+  {
+    "name": "Long Phone Account",
+    "email": "longphone_{{runId}}@example.com",
+    "phoneNumber": 1000000000000,
+    "isActive": true
+  }
+}
+
+assert {
+  res.status: eq 400
+  res.body.timestamp: isString
+}
+
+tests {
+  test("returns 400 Bad Request with timestamp when phone number exceeds 12 digits", function() {
+    expect(res.getStatus()).to.equal(400);
+    const body = res.getBody();
+    expect(body).to.be.an('object');
+    expect(body.timestamp).to.be.a('string').and.not.be.empty;
+  });
+}

@@ -1,0 +1,19 @@
+meta {
+  name: Deactivate User
+  type: http
+  seq: 7
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/auth/deactivate/{{primaryUser}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{jwtToken}}
+}
+
+docs {
+  Deactivates the specified user account (202 Accepted, owner or ADMIN).
+}

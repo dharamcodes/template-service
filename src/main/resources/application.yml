@@ -1,0 +1,95 @@
+server:
+  port: ${SERVER_PORT:8081}
+  shutdown: graceful
+  max-http-request-header-size: 8KB
+  tomcat:
+    max-http-form-post-size: 1MB
+    max-swallow-size: 1MB
+  request:
+    header:
+      forwarded:
+        strategy:
+
+spring:
+  application:
+    name: template-service
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:prod}
+  config:
+    import:
+      - "optional:vault://"
+      - "classpath:config/index-config.yml"
+      - "classpath:config/springdoc-config.yml"
+  cloud:
+    vault:
+      enabled: ${SPRING_CLOUD_VAULT_ENABLED:false}
+      uri: ${SPRING_CLOUD_VAULT_URI:http://template-openbao:8200}
+      authentication: APPROLE
+      fail-fast: ${SPRING_CLOUD_VAULT_FAIL_FAST:true}
+      app-role:
+        role-id: ${VAULT_ROLE_ID:}
+        secret-id: ${VAULT_SECRET_ID:}
+        role: template-service
+        app-role-path: approle
+      kv:
+        enabled: true
+        backend: secret
+        application-name: template-service
+        default-context: ""
+        profile-separator: /
+  web:
+    error:
+      whitelabel:
+        enabled: false
+      include-exception: false
+      include-binding-errors: never
+      include-message: never
+      include-stacktrace: never
+
+springdoc:
+  swagger-ui:
+    enabled: ${SPRINGDOC_SWAGGER_UI_ENABLED:false}
+  api-docs:
+    enabled: ${SPRINGDOC_API_DOCS_ENABLED:false}
+
+app:
+  security:
+    jwt:
+      secret: ${JWT_SECRET:}
+      expiration-minutes: ${JWT_EXPIRATION_MINUTES:60}
+      reset-password-expiry: ${JWT_RESET_EXPIRATION_MINUTES:15}
+    rate-limit:
+      enabled: ${AUTH_RATE_LIMIT_ENABLED:true}
+      max-requests: ${AUTH_RATE_LIMIT_MAX_REQUESTS:30}
+      window-seconds: ${AUTH_RATE_LIMIT_WINDOW_SECONDS:60}
+    default-user:
+      enabled: ${DEFAULT_ADMIN_ENABLED:false}
+      username: ${DEFAULT_ADMIN_USERNAME:}
+      password: ${DEFAULT_ADMIN_PASSWORD:}
+      email: ${DEFAULT_ADMIN_EMAIL:}
+      sync-password: ${DEFAULT_ADMIN_SYNC_PASSWORD:false}
+
+management:
+  server:
+    port: ${MANAGEMENT_SERVER_PORT:${server.port:8081}}
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      show-details: never
+      show-components: never
+      probes:
+        enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}
+      environment: ${spring.profiles.active}
+    distribution:
+      percentiles-histogram:
+        "[http.server.requests]": true
+      slo:
+        "[http.server.requests]": 50ms,100ms,200ms,500ms,1s

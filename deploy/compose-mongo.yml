@@ -1,0 +1,56 @@
+services:
+  mongodb:
+    image: mongo:8.2
+    container_name: template-mongodb
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - SETGID
+      - SETUID
+    environment:
+      - MONGO_INITDB_DATABASE=${MONGODB_DATABASE:-template}
+      - MONGO_INITDB_ROOT_USERNAME=${MONGO_ROOT_USER:?MONGO_ROOT_USER must be set}
+      - MONGO_INITDB_ROOT_PASSWORD=${MONGO_ROOT_PASSWORD:?MONGO_ROOT_PASSWORD must be set}
+      - MONGO_APP_USER=${MONGO_APP_USER:-template_app}
+      - MONGO_APP_PASSWORD=${MONGO_APP_PASSWORD:?MONGO_APP_PASSWORD must be set}
+    volumes:
+      - mongodb_data:/data/db
+      - ./mongo/init-app-user.js:/docker-entrypoint-initdb.d/01-init-app-user.js:ro
+    networks:
+      - template-db-net
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          mongosh --quiet --eval "db.getSiblingDB('admin').auth(process.env.MONGO_INITDB_ROOT_USERNAME, process.env.MONGO_INITDB_ROOT_PASSWORD); quit(db.adminCommand('ping').ok === 1 ? 0 : 1)"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    stop_grace_period: 30s
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: ${MONGO_MEMORY_LIMIT:-1G}
+          pids: 256
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  template-db-net:
+    name: template-db-net
+    external: true
+
+volumes:
+  mongodb_data:
+    name: template-mongodb_data
+    driver: local

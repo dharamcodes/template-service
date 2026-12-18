@@ -1,0 +1,18 @@
+meta {
+  name: Swagger UI Config
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/api-docs/swagger-config
+  body: none
+  auth: none
+}
+
+docs {
+  Retrieves the SpringDoc Swagger UI discovery configuration listing all registered static OpenAPI 3.1 module specs.
+
+  Status Codes:
+  - 200 OK: Swagger config JSON with urls array returned.
+}

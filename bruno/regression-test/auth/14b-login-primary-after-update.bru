@@ -1,0 +1,40 @@
+meta {
+  name: 14b - Login Primary After Auth Update (200)
+  type: http
+  seq: 17
+}
+
+post {
+  url: {{baseUrl}}/api/v1/auth/login
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "userName": "{{primaryUser}}",
+    "password": "{{primaryUpdatedPassword}}"
+  }
+}
+
+script:post-response {
+  const path = require('path');
+  const config = require(path.resolve(bru.cwd(), 'configuration.js'));
+  config.storeAuthToken(bru, res, "jwtToken");
+}
+
+assert {
+  res.status: eq 200
+  res.body.userName: isString
+  res.body.token: isString
+}
+
+tests {
+  const path = require('path');
+  const config = require(path.resolve(bru.cwd(), 'configuration.js'));
+  test("authenticates with updated password and refreshes jwtToken", function() {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(config.getShared(bru, "jwtToken")).to.equal(body.token);
+  });
+}

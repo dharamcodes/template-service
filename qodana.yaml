@@ -1,0 +1,23 @@
+version: "1.0"
+
+linter: qodana-jvm-community
+
+profile:
+  name: qodana.recommended
+
+bootstrap: ./gradlew compileJava
+
+exclude:
+  - paths:
+      - build/**
+      - .gradle/**
+      - out/**
+      - generated/**
+      - src/test/**
+  - name: UnnecessaryModifier
+  - name: ExtractMethodRecommender
+
+failureConditions:
+  severityThresholds:
+    critical: 0
+    high: 0

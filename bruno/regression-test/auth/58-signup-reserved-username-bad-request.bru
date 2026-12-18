@@ -1,0 +1,35 @@
+meta {
+  name: 58 - Signup Reserved Username Rejected (400)
+  type: http
+  seq: 59
+}
+
+post {
+  url: {{baseUrl}}/api/v1/auth/signup
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "userName": "system",
+    "email": "reserved_{{runId}}@example.com",
+    "password": "{{primaryPassword}}",
+    "role": "APP_USER"
+  }
+}
+
+assert {
+  res.status: eq 400
+  res.body.errorCode: eq E0001
+  res.body.message: isString
+  res.body.timestamp: isString
+}
+
+tests {
+  const path = require('path');
+  const config = require(path.resolve(bru.cwd(), 'configuration.js'));
+  test("rejects reserved system username on signup with 400 E0001", function() {
+    config.assertErrorResponse(expect, res, 400, "E0001");
+  });
+}

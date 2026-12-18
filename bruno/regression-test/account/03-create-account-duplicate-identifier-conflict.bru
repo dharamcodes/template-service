@@ -1,0 +1,42 @@
+meta {
+  name: 03 - Create Account Ignores Client Duplicate Identifier (200)
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/v1/account
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{secondaryJwtToken}}
+}
+
+body:json {
+  {
+    "name": "Duplicate Identifier Attempt Account",
+    "email": "dup_id_{{runId}}@example.com",
+    "identifier": "{{accountIdentifier}}",
+    "phoneNumber": 9876500002,
+    "isActive": true
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.identifier: isString
+  res.body.isActive: eq true
+}
+
+tests {
+  const path = require('path');
+  const config = require(path.resolve(bru.cwd(), 'configuration.js'));
+  test("ignores client-supplied duplicate identifier and assigns unique server Base32 ID", function() {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body.identifier).to.match(/^A4U[0-9A-HJKMNP-TV-Z]{16}$/);
+    expect(body.identifier).to.not.equal(config.getShared(bru, "accountIdentifier"));
+  });
+}

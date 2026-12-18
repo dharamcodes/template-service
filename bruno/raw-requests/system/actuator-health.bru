@@ -1,0 +1,19 @@
+meta {
+  name: Actuator Health
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{managementUrl}}/actuator/health
+  body: none
+  auth: none
+}
+
+docs {
+  Retrieves application health probe status from Spring Boot Actuator.
+
+  Status Codes:
+  - 200 OK: Application is UP and healthy.
+  - 503 Service Unavailable: Application or downstream health indicator is DOWN.
+}

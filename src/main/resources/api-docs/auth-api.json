@@ -1,0 +1,837 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Template Service Authentication API",
+    "version": "1.0.0",
+    "description": "User Authentication, Registration, Role-Based Access Control, and Credential Management API for Template Service."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8081",
+      "description": "Local development environment"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Authentication",
+      "description": "Authentication, RBAC, and identity lifecycle"
+    }
+  ],
+  "paths": {
+    "/api/v1/auth/login": {
+      "post": {
+        "summary": "User Login",
+        "description": "Authenticates user credentials and issues a versioned HS256 JWT Bearer token.",
+        "operationId": "login",
+        "tags": [
+          "Authentication"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              },
+              "example": {
+                "userName": "trader1",
+                "password": "Password123!"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Authentication successful",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                },
+                "example": {
+                  "userName": "trader1",
+                  "token": "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ0cmFkZXIxIn0.signature"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                },
+                "example": {
+                  "errorCode": "E0039",
+                  "message": "Validation failed.",
+                  "timestamp": "2026-11-30T08:00:00Z"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid credentials or inactive account (uniform anti-enumeration response)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                },
+                "example": {
+                  "errorCode": "E0009",
+                  "message": "Invalid credentials.",
+                  "timestamp": "2026-11-30T08:00:00Z"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                },
+                "example": {
+                  "errorCode": "E0014",
+                  "message": "Too many requests.",
+                  "timestamp": "2026-11-30T08:00:00Z"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/signup": {
+      "post": {
+        "summary": "User Registration",
+        "description": "Registers a new user account. Public self-signup always creates APP_USER; authenticated APP_ADMIN/SUPER_USER callers may provision lower-ranked roles.",
+        "operationId": "signup",
+        "tags": [
+          "Authentication"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdentityRequest"
+              },
+              "example": {
+                "email": "trader1@example.com",
+                "userName": "trader1",
+                "password": "Password123!",
+                "role": "APP_USER",
+                "isActive": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "User registered successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityResponse"
+                },
+                "example": {
+                  "userName": "trader1",
+                  "role": "APP_USER",
+                  "isActive": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                },
+                "example": {
+                  "errorCode": "E0039",
+                  "message": "Validation failed.",
+                  "timestamp": "2026-11-30T08:00:00Z"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden: Insufficient permissions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                },
+                "example": {
+                  "errorCode": "E0005",
+                  "message": "Access denied.",
+                  "timestamp": "2026-11-30T08:00:00Z"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Resource conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                },
+                "example": {
+                  "errorCode": "E0006",
+                  "message": "Data already exists.",
+                  "timestamp": "2026-11-30T08:00:00Z"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                },
+                "example": {
+                  "errorCode": "E0014",
+                  "message": "Too many requests.",
+                  "timestamp": "2026-11-30T08:00:00Z"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/find/{userName}": {
+      "get": {
+        "summary": "Get User Authentication Record",
+        "description": "Retrieves the authentication status and role of the caller or, for admins, a target user.",
+        "operationId": "getByUserName",
+        "tags": [
+          "Authentication"
+        ],
+        "parameters": [
+          {
+            "name": "userName",
+            "in": "path",
+            "required": true,
+            "description": "Unique username of the target account",
+            "schema": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 64
+            },
+            "example": "trader1"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "User found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityResponse"
+                },
+                "example": {
+                  "userName": "trader1",
+                  "role": "APP_USER",
+                  "isActive": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized: Missing, invalid, or expired JWT Bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                },
+                "example": {
+                  "errorCode": "E0013",
+                  "message": "Invalid token.",
+                  "timestamp": "2026-11-30T08:00:00Z"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden: Insufficient permissions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                },
+                "example": {
+                  "errorCode": "E0005",
+                  "message": "Access denied.",
+                  "timestamp": "2026-11-30T08:00:00Z"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                },
+                "example": {
+                  "errorCode": "E0004",
+                  "message": "Data not found.",
+                  "timestamp": "2026-11-30T08:00:00Z"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/update/{userName}": {
+      "put": {
+        "summary": "Update Authentication Record",
+        "description": "Updates authentication attributes. Self-service password/email changes require currentPassword. Role and activation changes enforce strict vertical hierarchy.",
+        "operationId": "updateAuthenticationDetails",
+        "tags": [
+          "Authentication"
+        ],
+        "parameters": [
+          {
+            "name": "userName",
+            "in": "path",
+            "required": true,
+            "description": "Unique username to update",
+            "schema": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 64
+            },
+            "example": "trader1"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateIdentityRequest"
+              },
+              "example": {
+                "email": "updated.trader1@example.com",
+                "currentPassword": "Password123!",
+                "password": "NewPassword123!"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Authentication details updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityResponse"
+                },
+                "example": {
+                  "userName": "trader1",
+                  "role": "APP_USER",
+                  "isActive": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                },
+                "example": {
+                  "errorCode": "E0039",
+                  "message": "Validation failed.",
+                  "timestamp": "2026-11-30T08:00:00Z"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized: Missing, invalid, or expired JWT Bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                },
+                "example": {
+                  "errorCode": "E0013",
+                  "message": "Invalid token.",
+                  "timestamp": "2026-11-30T08:00:00Z"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden: Insufficient permissions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                },
+                "example": {
+                  "errorCode": "E0005",
+                  "message": "Access denied.",
+                  "timestamp": "2026-11-30T08:00:00Z"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "User not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                },
+                "example": {
+                  "errorCode": "E0012",
+                  "message": "User not found.",
+                  "timestamp": "2026-11-30T08:00:00Z"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/deactivate/{userName}": {
+      "delete": {
+        "summary": "Deactivate User Authentication",
+        "description": "Deactivates the user, revokes active JWT sessions, and cascades deactivation to owned accounts.",
+        "operationId": "deactivateAuthentication",
+        "tags": [
+          "Authentication"
+        ],
+        "parameters": [
+          {
+            "name": "userName",
+            "in": "path",
+            "required": true,
+            "description": "Unique username to deactivate",
+            "schema": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 64
+            },
+            "example": "trader1"
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Deactivation request accepted"
+          },
+          "401": {
+            "description": "Unauthorized: Missing, invalid, or expired JWT Bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                },
+                "example": {
+                  "errorCode": "E0013",
+                  "message": "Invalid token.",
+                  "timestamp": "2026-11-30T08:00:00Z"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden: Insufficient permissions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                },
+                "example": {
+                  "errorCode": "E0005",
+                  "message": "Access denied.",
+                  "timestamp": "2026-11-30T08:00:00Z"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                },
+                "example": {
+                  "errorCode": "E0004",
+                  "message": "Data not found.",
+                  "timestamp": "2026-11-30T08:00:00Z"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/password": {
+      "put": {
+        "summary": "Change User Password",
+        "description": "Changes password and revokes prior JWT sessions. Self-service access-JWT changes require currentPassword; password-reset JWTs are single-use.",
+        "operationId": "changePassword",
+        "tags": [
+          "Authentication"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordRequest"
+              },
+              "example": {
+                "userName": "trader1",
+                "currentPassword": "Password123!",
+                "password": "NewSecretPassword123!",
+                "confirmPassword": "NewSecretPassword123!"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Password changed successfully"
+          },
+          "400": {
+            "description": "Validation failure or current/confirm password mismatch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                },
+                "example": {
+                  "errorCode": "E0011",
+                  "message": "Password mismatch.",
+                  "timestamp": "2026-11-30T08:00:00Z"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized: Missing, invalid, or expired JWT Bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                },
+                "example": {
+                  "errorCode": "E0013",
+                  "message": "Invalid token.",
+                  "timestamp": "2026-11-30T08:00:00Z"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden: Insufficient permissions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                },
+                "example": {
+                  "errorCode": "E0005",
+                  "message": "Access denied.",
+                  "timestamp": "2026-11-30T08:00:00Z"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "User not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                },
+                "example": {
+                  "errorCode": "E0012",
+                  "message": "User not found.",
+                  "timestamp": "2026-11-30T08:00:00Z"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/reset-password/{userName}": {
+      "post": {
+        "summary": "Request Password Reset",
+        "description": "Initiates single-use password reset flow. Always returns 202 Accepted regardless of account existence to prevent username enumeration.",
+        "operationId": "resetPassword",
+        "tags": [
+          "Authentication"
+        ],
+        "security": [],
+        "parameters": [
+          {
+            "name": "userName",
+            "in": "path",
+            "required": true,
+            "description": "Username of the account to reset",
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "example": "trader1"
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Reset password request accepted"
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                },
+                "example": {
+                  "errorCode": "E0014",
+                  "message": "Too many requests.",
+                  "timestamp": "2026-11-30T08:00:00Z"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "RoleType": {
+        "type": "string",
+        "enum": [
+          "APP_USER",
+          "APP_MANAGER",
+          "APP_ADMIN",
+          "SUPER_USER"
+        ],
+        "example": "APP_USER"
+      },
+      "LoginRequest": {
+        "type": "object",
+        "required": [
+          "userName",
+          "password"
+        ],
+        "properties": {
+          "userName": {
+            "type": "string",
+            "maxLength": 64,
+            "example": "trader1"
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "maxLength": 72,
+            "example": "Password123!"
+          }
+        }
+      },
+      "LoginResponse": {
+        "type": "object",
+        "properties": {
+          "userName": {
+            "type": "string",
+            "example": "trader1"
+          },
+          "token": {
+            "type": "string",
+            "description": "Signed HS256 JWT token used for Bearer authentication",
+            "example": "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ0cmFkZXIxIn0.signature"
+          }
+        }
+      },
+      "IdentityRequest": {
+        "type": "object",
+        "required": [
+          "email",
+          "userName",
+          "password",
+          "role"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 254,
+            "example": "trader1@example.com"
+          },
+          "userName": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9._-]+$",
+            "example": "trader1"
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "minLength": 8,
+            "maxLength": 72,
+            "example": "Password123!"
+          },
+          "role": {
+            "$ref": "#/components/schemas/RoleType"
+          },
+          "isActive": {
+            "type": "boolean",
+            "default": true,
+            "example": true
+          }
+        }
+      },
+      "UpdateIdentityRequest": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "email",
+            "maxLength": 254,
+            "example": "updated.trader1@example.com"
+          },
+          "currentPassword": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "password",
+            "maxLength": 72,
+            "example": "Password123!"
+          },
+          "password": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "password",
+            "minLength": 8,
+            "maxLength": 72,
+            "example": "NewPassword123!"
+          },
+          "role": {
+            "$ref": "#/components/schemas/RoleType"
+          },
+          "isActive": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "example": true
+          }
+        }
+      },
+      "IdentityResponse": {
+        "type": "object",
+        "properties": {
+          "userName": {
+            "type": "string",
+            "example": "trader1"
+          },
+          "role": {
+            "$ref": "#/components/schemas/RoleType"
+          },
+          "isActive": {
+            "type": "boolean",
+            "example": true
+          }
+        }
+      },
+      "PasswordRequest": {
+        "type": "object",
+        "required": [
+          "userName",
+          "password",
+          "confirmPassword"
+        ],
+        "properties": {
+          "userName": {
+            "type": "string",
+            "maxLength": 64,
+            "example": "trader1"
+          },
+          "currentPassword": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "password",
+            "maxLength": 72,
+            "example": "Password123!"
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "minLength": 8,
+            "maxLength": 72,
+            "example": "NewPassword123!"
+          },
+          "confirmPassword": {
+            "type": "string",
+            "format": "password",
+            "maxLength": 72,
+            "example": "NewPassword123!"
+          }
+        }
+      },
+      "AppErrorModel": {
+        "type": "object",
+        "properties": {
+          "errorCode": {
+            "type": "string",
+            "example": "E0001"
+          },
+          "message": {
+            "type": "string",
+            "example": "Invalid parameter."
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-11-30T08:00:00Z"
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    }
+  },
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ]
+}

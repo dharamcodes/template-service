@@ -1,0 +1,40 @@
+meta {
+  name: 29 - Update Deactivated Account Self-Reactivation Forbidden (403 E0005)
+  type: http
+  seq: 29
+}
+
+put {
+  url: {{baseUrl}}/api/v1/account/{{accountIdentifier}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{jwtToken}}
+}
+
+body:json {
+  {
+    "name": "Reactivation Attempt",
+    "email": "{{accountUpdatedEmail}}",
+    "phoneNumber": 9876543210,
+    "isActive": true
+  }
+}
+
+assert {
+  res.status: eq 403
+  res.body.errorCode: eq E0005
+  res.body.message: eq Access denied.
+  res.body.timestamp: isString
+}
+
+tests {
+  const path = require('path');
+  const config = require(path.resolve(bru.cwd(), 'configuration.js'));
+  test("blocks non-admin reactivation of deactivated account with 403 E0005", function() {
+    config.assertErrorResponse(expect, res, 403, "E0005");
+    expect(res.getBody().message).to.equal("Access denied.");
+  });
+}

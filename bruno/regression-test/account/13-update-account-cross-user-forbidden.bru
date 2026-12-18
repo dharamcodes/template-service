@@ -1,0 +1,39 @@
+meta {
+  name: 13 - Update Account Cross-User Uniform Not Found (404)
+  type: http
+  seq: 13
+}
+
+put {
+  url: {{baseUrl}}/api/v1/account/{{accountIdentifier}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{secondaryJwtToken}}
+}
+
+body:json {
+  {
+    "name": "Tampered Account",
+    "email": "tampered_{{runId}}@example.com",
+    "phoneNumber": 9876543212,
+    "isActive": true
+  }
+}
+
+assert {
+  res.status: eq 404
+  res.body.errorCode: eq E0004
+  res.body.message: isString
+  res.body.timestamp: isString
+}
+
+tests {
+  const path = require('path');
+  const config = require(path.resolve(bru.cwd(), 'configuration.js'));
+  test("returns uniform 404 Not Found with E0004 for cross-user update (anti-oracle)", function() {
+    config.assertErrorResponse(expect, res, 404, "E0004");
+  });
+}

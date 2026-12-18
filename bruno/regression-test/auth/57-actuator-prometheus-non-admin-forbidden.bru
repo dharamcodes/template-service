@@ -1,0 +1,30 @@
+meta {
+  name: 57 - Actuator Prometheus Non-Admin Forbidden (403)
+  type: http
+  seq: 58
+}
+
+get {
+  url: {{baseUrl}}/actuator/prometheus
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{jwtToken}}
+}
+
+assert {
+  res.status: eq 403
+  res.body.errorCode: eq E0005
+  res.body.message: isString
+  res.body.timestamp: isString
+}
+
+tests {
+  const path = require('path');
+  const config = require(path.resolve(bru.cwd(), 'configuration.js'));
+  test("blocks non-admin APP_USER access to /actuator/prometheus on public port with 403 E0005", function() {
+    config.assertErrorResponse(expect, res, 403, "E0005");
+  });
+}

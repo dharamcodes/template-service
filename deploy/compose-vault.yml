@@ -1,0 +1,64 @@
+services:
+  vault:
+    image: openbao/openbao:2.7.3
+    container_name: template-openbao
+    restart: unless-stopped
+    user: "100:1000"
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    tmpfs:
+      - /tmp:noexec,nosuid,size=32m
+    ports:
+      - "${VAULT_BIND_HOST:-127.0.0.1}:${VAULT_PORT:-8200}:8200"
+    environment:
+      - BAO_ADDR=http://127.0.0.1:8200
+      - SKIP_CHOWN=1
+    command:
+      - bao
+      - server
+      - -config=/openbao/config/openbao.hcl
+    volumes:
+      - ./vault/openbao.hcl:/openbao/config/openbao.hcl:ro
+      - vault_data:/openbao/file
+    networks:
+      - template-vault-net
+      - template-edge-net
+    healthcheck:
+      test:
+        - CMD
+        - wget
+        - -q
+        - --spider
+        - http://127.0.0.1:8200/v1/sys/health?uninitcode=200&sealedcode=200
+      interval: 5s
+      timeout: 3s
+      retries: 6
+      start_period: 5s
+    stop_grace_period: 20s
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: ${VAULT_MEMORY_LIMIT:-256M}
+          pids: 256
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  template-vault-net:
+    name: template-vault-net
+    external: true
+  template-edge-net:
+    name: template-edge-net
+    external: true
+
+volumes:
+  vault_data:
+    name: template-openbao_data
+    driver: local

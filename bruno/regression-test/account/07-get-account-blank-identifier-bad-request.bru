@@ -1,0 +1,30 @@
+meta {
+  name: 07 - Get Account Blank Identifier Bad Request (400)
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{baseUrl}}/api/v1/account/%20
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{jwtToken}}
+}
+
+assert {
+  res.status: eq 400
+  res.body.errorCode: eq E0001
+  res.body.message: isString
+  res.body.timestamp: isString
+}
+
+tests {
+  const path = require('path');
+  const config = require(path.resolve(bru.cwd(), 'configuration.js'));
+  test("returns 400 Bad Request with E0001 on blank identifier", function() {
+    config.assertErrorResponse(expect, res, 400, "E0001");
+  });
+}

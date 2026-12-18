@@ -1,0 +1,26 @@
+meta {
+  name: 45 - Actuator Info Admin Authorized (200)
+  type: http
+  seq: 49
+}
+
+get {
+  url: {{managementUrl}}/actuator/info
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{adminJwtToken}}
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("actuator info endpoint is reachable by authenticated ADMIN with 200 OK", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.be.an('object');
+  });
+}

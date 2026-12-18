@@ -1,0 +1,13 @@
+springdoc:
+  api-docs:
+    path: /api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operationsSorter: method
+    urls:
+      - url: /docs/openapi.json
+        name: "1. All APIs (Unified Catalog)"
+      - url: /docs/auth-api.json
+        name: "2. Authentication API"
+      - url: /docs/account-api.json
+        name: "3. Account API"

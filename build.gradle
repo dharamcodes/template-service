@@ -31,7 +31,7 @@ ext {
     jwtVersion = "0.13.0"
     jacksonVersion = "2.23.1"
     jacksonAnnotationsVersion = "2.23"
-    tomcatVersion = "11.0.29"
+    tomcatVersion = "11.0.30"
     openApiVersion = "3.3.0"
     mapStruct = "1.6.3"
     lombokMapstrucVersion = "0.2.0"

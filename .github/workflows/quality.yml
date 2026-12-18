@@ -31,10 +31,21 @@ jobs:
           persist-credentials: false
       - name: 'Setup Java and Gradle'
         uses: ./.github/actions/setup-java-gradle
+      - name: 'Warm Gradle Dependencies (with Retry)'
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            if ./gradlew compileJava --no-daemon; then
+              exit 0
+            fi
+            echo "Gradle compileJava failed (attempt ${attempt}/3); retrying in $((attempt * 15))s..."
+            sleep $((attempt * 15))
+          done
+          exit 1
       - name: 'Qodana Scan'
         uses: JetBrains/qodana-action@ebc36052f1e11cb3d0c02c2de950d70d538d9e30 # v2026.3.2
         with:
           pr-mode: false
           use-caches: true
           upload-result: true
-          args: --linter,qodana-jvm-community,--within-docker,false,--print-problems
+          args: --linter qodana-jvm-community --within-docker false --print-problems

@@ -60,6 +60,12 @@ class JwtConfigInitTest {
                 .isInstanceOf(ServerException.class)
                 .hasFieldOrPropertyWithValue("errorType", ErrorType.INTERNAL_ERROR)
                 .hasMessageContaining("256 bits");
+
+        JwtProperties invalidBase64Props = new JwtProperties("not valid base64 !!!", 60L, 15L);
+        assertThatThrownBy(() -> new JwtConfigInit(invalidBase64Props, devEnv).initialize())
+                .isInstanceOf(ServerException.class)
+                .hasFieldOrPropertyWithValue("errorType", ErrorType.INTERNAL_ERROR)
+                .hasMessageContaining("Base64");
     }
 
     @Test

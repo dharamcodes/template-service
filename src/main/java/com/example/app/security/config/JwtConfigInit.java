@@ -3,12 +3,11 @@ package com.example.app.security.config;
 import com.example.app.exception.ServerException;
 import com.example.app.exception.constant.ErrorType;
 import com.example.app.security.helper.JwtTokenHelper;
-import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.io.Decoders;
-import io.jsonwebtoken.security.Keys;
 import jakarta.annotation.PostConstruct;
+import java.util.Base64;
 import java.util.Set;
 import javax.crypto.SecretKey;
+import javax.crypto.spec.SecretKeySpec;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.env.Environment;
@@ -49,13 +48,13 @@ public class JwtConfigInit {
                         ErrorType.INTERNAL_ERROR,
                         "JWT_SECRET must not use a known placeholder or development secret outside dev/test profiles");
             }
-            byte[] keyBytes = Decoders.BASE64.decode(trimmed);
+            byte[] keyBytes = decodeBase64Secret(trimmed);
             if (keyBytes.length < MIN_HMAC_KEY_BYTES) {
                 throw new ServerException(
                         ErrorType.INTERNAL_ERROR,
                         "app.security.jwt.secret must decode to at least 256 bits (32 bytes)");
             }
-            return Keys.hmacShaKeyFor(keyBytes);
+            return new SecretKeySpec(keyBytes, JwtTokenHelper.HMAC_ALGORITHM);
         }
 
         if (!isLocalOrTest) {
@@ -65,6 +64,14 @@ public class JwtConfigInit {
         }
 
         log.warn("JWT_SECRET not configured; generating ephemeral HS256 signing key for dev/test runtime");
-        return Jwts.SIG.HS256.key().build();
+        return JwtTokenHelper.generateHmacKey();
+    }
+
+    private static byte[] decodeBase64Secret(String secret) {
+        try {
+            return Base64.getDecoder().decode(secret);
+        } catch (IllegalArgumentException _) {
+            throw new ServerException(ErrorType.INTERNAL_ERROR, "app.security.jwt.secret must be valid Base64");
+        }
     }
 }

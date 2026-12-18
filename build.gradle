@@ -32,7 +32,7 @@ ext {
     jacksonVersion = "2.23.0"
     jacksonAnnotationsVersion = "2.23"
     tomcatVersion = "11.0.29"
-    openApiVersion = "3.2.1"
+    openApiVersion = "3.3.0"
     mapStruct = "1.6.3"
     lombokMapstrucVersion = "0.2.0"
     set('tomcat.version', tomcatVersion)

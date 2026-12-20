@@ -1,63 +1,48 @@
-# 5-Stage Human-in-the-Loop (HITL) Delivery Lifecycle
+# 8-Gate Every-Step HITL Delivery Lifecycle
 
-Defines the deterministic execution sequence across **Odin (Staff L6+)**, **Loki (SDE3 L5)**, **Thor (Developer L4)**, and the **Human** with **4 mandatory Human-in-the-Loop gates**.
-
----
-
-## Lifecycle State Machine
+Deterministic workflow across **Odin (Staff L6+)**, **Loki (SDE3 L5)**, **Thor (Dev L4)**, and the **Human** with **fail-closed Human-in-the-Loop gates on every step (`G0–G7`)**. *(Human-facing reference — not auto-loaded into every turn.)*
 
 ```mermaid
-stateDiagram-v2
-    [*] --> ContextDiscovery: "Human submits requirement"
-    ContextDiscovery --> Stage1_HLD: "Step 0: project-context verified"
-    Stage1_HLD --> HumanGate1: "Odin authors HLD + ADRs (zero code)"
-    HumanGate1 --> Stage1_HLD: "Human requests HLD revisions"
-    HumanGate1 --> Stage2_LLD: "Human approves HLD & ADRs"
-    Stage2_LLD --> HumanGate2: "Loki authors LLD + Feature Dev Plan (zero code)"
-    HumanGate2 --> Stage2_LLD: "Human requests LLD/Plan revisions"
-    HumanGate2 --> Stage3_Impl: "Human approves LLD & Dev Plan"
-    Stage3_Impl --> Stage4_InternalReview: "Thor implements features 1..N (>=95% JUnit + Bruno) & writes changelist.md"
-    Stage4_InternalReview --> Stage3_Impl: "Loki or Odin raises [BLOCKER]"
-    Stage4_InternalReview --> HumanGate3: "Loki LGTM + Odin LGTM -> Finalized CL package"
-    HumanGate3 --> Stage3_Impl: "Human requests CL changes"
-    HumanGate3 --> Stage5_Branch: "Human approves CL"
-    Stage5_Branch --> HumanGate4: "Branch & atomic commits created locally"
-    HumanGate4 --> [*]: "Human confirms -> git push"
+flowchart TD
+    Req["Requirement"] --> S0["Step 0: Cached Snapshot\n+ Tier (S/M/L)"]
+    S0 --> G0{"G0 (Human)"}
+    G0 -- "Approve" --> S1["Stage 1: Odin\nHLD + ADRs (0 code)"]
+    G0 -- "Tier S" --> S2
+    S1 --> G1{"G1 (Human)"}
+    G1 -- "Approve" --> S2["Stage 2: Loki\nLLD + Ledger + Plan (0 code)"]
+    S2 --> G2{"G2 (Human)"}
+    G2 -- "Approve" --> S3["Stage 3: Thor\nFeature N + verify-gates --slice"]
+    S3 --> G3{"G3.N (Human)"}
+    G3 -- "More slices" --> S3
+    G3 -- "All done" --> S4["Stage 4: Loki + Odin\nDelta Evidence Review"]
+    S4 --> G4{"G4 (Human)\nBlockers/Waivers"}
+    G4 -- "Fix (<=1 auto)" --> S3
+    G4 -- "Approve" --> G5{"G5 (Human)\nFinal CL"}
+    G5 -- "Approve" --> S5["Stage 5a: Prepare Branch\n& Stage Exact Files"]
+    S5 --> G6{"G6 (Human)\nBranch + Commits"}
+    G6 -- "Approve" --> S5b["Commit Locally"]
+    S5b --> G7{"G7 (Human)\ngit push / PR"}
 ```
 
----
+## Standard 12-Line Gate Decision Card
+```markdown
+### 🛑 GATE [N] — [Stage / Slice]
+- **Artifact**: `[clickable link(s)]`
+- **Status**: `gate_status: PENDING_HUMAN` | **Tier**: `[S|M|L]`
+- **Summary (<= 3 bullets)**: `[delta / decisions]`
+- **verify-gates.sh**: `Hygiene: PASS | Format: PASS | Tests: X/X | Cov: XX.X% | Parity: PASS | Lint: PASS`
+- **Risks / Deviations / Open Items**: `[None | item]`
+- **Options**: `Approve & continue` | `Revise (specify)` | `Pause / Abort`
+```
 
-## Stage-by-Stage Handoff Contracts
-
-### Step 0: Dynamic Project Context Discovery
-- **Skill**: [`project-context`](../skills/project-context/SKILL.md)
-- **Contract**: Discover actual build manifests, packages, error/message catalogs, database/index configs, `>= 95%` coverage commands, API specs, and Bruno runners. Never invent non-existent packages.
-
-### Stage 1: Staff Architecture & System Design (Odin — L6+)
-- **Skills**: [`odin-staff-engineer`](../skills/odin-staff-engineer/SKILL.md), [`system-design-and-reliability`](../skills/system-design-and-reliability/SKILL.md)
-- **Outputs**: `docs/design/<feature-slug>/hld.md` and `adr-NNN-<decision>.md`.
-- **🛑 Human Gate 1 (Hard Stop)**: Present HLD, ADRs, One-Way Door trade-offs, and open questions. **Wait for explicit human approval. Zero LLD or code written.**
-
-### Stage 2: Low-Level Design & Feature Decomposition (Loki — L5)
-- **Skills**: [`loki-sde3-engineer`](../skills/loki-sde3-engineer/SKILL.md), [`clean-code-and-standards`](../skills/clean-code-and-standards/SKILL.md)
-- **Entry**: Human Gate 1 approved.
-- **Outputs**: `docs/design/<feature-slug>/lld.md` and `development-plan.md` (ordered vertical features with exact files, `>= 95%` JUnit + BVA test matrices, and complete Bruno scenarios).
-- **🛑 Human Gate 2 (Hard Stop)**: Present LLD and Feature Development Plan. **Wait for explicit human approval. Zero production or test code written.**
-
-### Stage 3: Iterative Clean Code Implementation & CL Generation (Thor — L4)
-- **Skills**: [`thor-developer`](../skills/thor-developer/SKILL.md), [`clean-code-and-standards`](../skills/clean-code-and-standards/SKILL.md), [`code-review`](../skills/code-review/SKILL.md)
-- **Entry**: Human Gate 2 approved.
-- **Execution**: Implement `Feature 1..N` sequentially -> verify formatter, `>= 95%` JUnit/integration coverage, 3-way API spec parity, and full Bruno suite after each feature -> tick `[x]` in `development-plan.md` -> generate `docs/design/<feature-slug>/changelist.md` and submit to Loki & Odin.
-
-### Stage 4: Dual Internal Code Review -> Human CL Review
-- **Skills**: [`code-review`](../skills/code-review/SKILL.md), [`loki-sde3-engineer`](../skills/loki-sde3-engineer/SKILL.md), [`odin-staff-engineer`](../skills/odin-staff-engineer/SKILL.md)
-- **Internal Pass 1 (Loki L5)**: Verifies `changelist.md` & diff against `lld.md`, Clean Code, `>= 95%` tests, and Bruno suite (`[BLOCKER]`/`[SUGGESTION]`/`[NIT]`).
-- **Internal Pass 2 (Odin L6+)**: Verifies `changelist.md` & diff against `hld.md`, `adr-*.md`, 3-way parity, rollback safety, and security/CVEs.
-- **Remediation**: Thor fixes every `[BLOCKER]` and re-verifies until **both Loki and Odin record `LGTM`**.
-- **🛑 Human Gate 3 (Hard Stop)**: Finalize `docs/design/<feature-slug>/changelist.md` with Loki & Odin sign-offs, file map, coverage proof, and Bruno metrics. **Present the CL to the human and wait for explicit human approval** (re-enter Stage 3 if human requests changes).
-
-### Stage 5: Branch Creation & Push Confirmation Gate
-- **Skill**: [`thor-developer`](../skills/thor-developer/SKILL.md)
-- **Entry**: Human Gate 3 approved.
-- **Execution**: Create topic branch (`feature/<slug>`, `fix/<slug>`, etc.) and commit atomic Conventional Commits locally.
-- **🛑 Human Gate 4 (Hard Stop)**: Report branch name, commits, verification metrics, and approval chain, and **wait for explicit human confirmation before running `git push`**.
+## Gate Contracts
+| Gate | Entry Precondition | Outputs | Token Optimization |
+| :-: | :--- | :--- | :--- |
+| **G0** | User request | `.agents/cache/repo-snapshot.md`, tier, Goals/Non-Goals, questions | Step 0 cached once via `manifest_hash` |
+| **G1** | `G0` approved (Tier `M`/`L`) | `hld.md`, `adr-*.md` | Skip for Tier `S` |
+| **G2** | `G1` approved (or `G0` Tier `S`) | `lld.md`, `contract-ledger.md`, `development-plan.md` | Ledger caps downstream handoffs <=120 lines |
+| **G3.N** | `G2` + `G3.(N-1)` approved | Single slice code/tests/spec/Bruno + `verify-gates.sh --slice` | Catches drift after 1 slice; <=25-line output |
+| **G4** | All `G3.N` approved | Fresh-context Loki + Odin `PASS/FAIL` tables + findings | Delta diff from `last_reviewed_sha`; max 1 auto fix |
+| **G5** | `G4` resolved, both `LGTM` | Finalized `changelist.md` + `verify-gates.sh --full` | Zero duplicate essays |
+| **G6** | `G5` approved | Branch name, exact staged files (exclude unrelated dirty files), commit msgs | Prevents accidental commits |
+| **G7** | `G6` committed locally | Commit SHAs, approval chain (`G0–G6`), PR draft | Zero unconfirmed `git push` |

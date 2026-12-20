@@ -1,100 +1,52 @@
-# Low-Level Design (LLD) — Implementation-Ready Specification
-
-## [Feature / Module Name]
-
-- **Author**: Loki (Senior Software Engineer III — L5)
-- **Parent HLD & ADRs**: `[hld.md, adr-001-*.md]`
-- **Status**: `[DRAFT — AWAITING HUMAN GATE 2 APPROVAL | APPROVED]`
-- **Date**: `[YYYY-MM-DD]`
-
 ---
+feature: <slug>
+tier: M | L
+gate: G2
+gate_status: PENDING_HUMAN
+approved_by: null
+base_sha: <git-sha>
+---
+# LLD: [Feature / Module Name]
 
-## 1. Module, Package & SOLID Component Topology
-[Map exact real packages discovered via `project-context`. Mark new files `[NEW]` and modified files `[MODIFIED]`. Introduce new packages strictly when needed (YAGNI).]
+- **Owner**: Loki (L5) | **Parents**: `hld.md`, `adr-*.md` | **Date**: `[YYYY-MM-DD]`
+- **Grounding**: Cite verified live symbols as `path:line`; mark new files/symbols `[NEW]`.
 
+## 1. Module, Package & SOLID Topology
+`[Real package paths only (YAGNI). Thin controllers, stateless services, strict compile-time mappers.]`
 ```mermaid
 classDiagram
-    class ResourceController {
-        +create(ResourceRequest) ResourceResponse
-        +getById(String id) ResourceResponse
-    }
-    class ResourceService {
-        <<interface>>
-        +create(ResourceRequest) ResourceResponse
-        +getById(String id) ResourceResponse
-    }
+    class ResourceController { +create(Req) Res }
+    class ResourceService { <<interface>> }
     ResourceController --> ResourceService
 ```
 
----
+## 2. Schema & ESR Index Plan (Zero `COLLSCAN` / Zero `N+1`)
+- **Entity / Store**: `[collection/table, ID generator, audit fields, immutable views]`
+| Query Method | E -> S -> R Fields | Index Name | Unique |
+| :--- | :--- | :--- | :-: |
+| `[findBy...]` | `owner`(E), `name`(E) | `[uniq_owner_name]` | `true` |
 
-## 2. Data Model, Schema & ESR Index Query Plan
+## 3. API Contracts, Bounds & Verbatim Error Map
+| Method | Path | Auth & BOLA | Request DTO | Success | Errors |
+| :--- | :--- | :--- | :--- | :-: | :--- |
+| `POST` | `/api/v1/[res]` | `[role+owner]` | `[Req]` | `201` | `400,401,403,409,500` |
 
-### 2.1 Entity / Table Contract
-- **Store / Collection / Table**: `[name]`
-- **Identifier & Auditing**: `[Primary ID, business ID generator, audit fields]`
-- **Fields & Defensive Immutability**: `[Exact types, nullability, unmodifiable collection views]`
+- **Immutable DTOs & Normalization**: `[record fields, @NotBlank/@Size/@Min/@Max/@Pattern, trim/Locale.ROOT/UTC, paging 1..100]`
+- **Verbatim Error Mapping**: `[400/401/403/404/409 -> exact ErrorType enum + message key]`
 
-### 2.2 ESR-Aligned Index Plan (Zero `COLLSCAN` / Zero `N+1`)
-| Query / Repository Method | Equality -> Sort -> Range Fields | Index Name & Definition | Uniqueness |
-| :--- | :--- | :--- | :--- |
-| `[findByOwnerAndName]` | `owner` (E), `name` (E) | `[uniq_owner_name]` | `unique: true` |
-
----
-
-## 3. Resource-Oriented API Contracts, Validation Bounds & Canonical Error Matrix
-
-### 3.1 Endpoint Summary
-| Method | Path | Auth Role & BOLA Rule | Request DTO | Success | Canonical Error Codes |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| `POST` | `/api/v1/[resources]` | `[Role + Owner Scope]` | `[RequestDTO]` | `201`/`200` | `400`, `401`, `403`, `409`, `500` |
-
-### 3.2 Immutable DTO Signatures & Normalization Rules
-[Exact `record`/DTO fields, validation bounds (`@NotBlank`, `@Size`, `@Min`, `@Max`, `@Pattern`), and canonical normalization (`trim`, `Locale.ROOT`, `ZoneOffset.UTC`).]
-
-### 3.3 Verbatim Canonical Error Mapping
-| Failure Scenario | HTTP Status | Canonical Error Enum / Code | Exact Message |
-| :--- | :--- | :--- | :--- |
-| Validation failure | `400` | `[Project validation code]` | `[Verbatim catalog message]` |
-| Missing/invalid token | `401` | `[Project auth code]` | `[Verbatim catalog message]` |
-| Insufficient role / BOLA | `403` | `[Project access-denied code]` | `[Verbatim catalog message]` |
-| Target absent | `404` | `[Project not-found code]` | `[Verbatim catalog message]` |
-| Unique constraint race | `409` | `[Project conflict code]` | `[Verbatim catalog message]` |
-
----
-
-## 4. Concurrency, Caching, Observability & System Flows
-
-### 4.1 Concurrency, Idempotency & Observability Proof
-- **Stateless Concurrency**: `[Confirm zero mutable singleton state; unique-index / CAS race handling]`
-- **Caching Strategy**: `[Bounded maximumSize, TTL, eviction triggers—or N/A]`
-- **Observability & Security**: `[Low-cardinality metrics, CRLF-sanitized structured log fields, BOLA helper calls]`
-
-### 4.2 Technical Sequence Flow
+## 4. Concurrency, Cache, Observability & Flows
+- **Concurrency/Idempotency**: `[stateless singletons, DB unique index -> 409 / CAS]` | **Cache**: `[maxSize+TTL or N/A]` | **Obs/Sec**: `[low-card metrics, CRLF-safe logs, BOLA helper]`
 ```mermaid
 sequenceDiagram
     autonumber
     participant C as "Client"
-    participant Ctrl as "Controller"
-    participant Svc as "Service"
-    participant DB as "Data Store"
-    C->>Ctrl: "HTTP Request"
-    Ctrl->>Svc: "Validated DTO"
-    Svc->>DB: "Index-Backed Query / Atomic Write"
-    DB-->>Svc: "Entity"
-    Svc-->>Ctrl: "Immutable Response DTO"
-    Ctrl-->>C: "HTTP Response"
+    participant S as "Controller/Service"
+    participant D as "Store"
+    C->>S: "Validated DTO"
+    S->>D: "IXSCAN / Atomic Write"
+    D-->>S: "Entity"
+    S-->>C: "Immutable DTO"
 ```
 
-### 4.3 Aggregate State & Retry/Idempotency Flow
-```mermaid
-stateDiagram-v2
-    [*] --> ACTIVE: "Create"
-    ACTIVE --> INACTIVE: "Deactivate / Delete"
-    INACTIVE --> [*]
-```
-
----
-
-## 5. 🛑 Human Gate 2 — LLD Review & Approval
-- [ ] **Human Review & Approval (LLD & Development Plan)**: `[PENDING | APPROVED]` — Reviewer Notes: `[...]`
+## 5. Gate G2 Sign-Off
+- [ ] `gate_status: APPROVED` (with `contract-ledger.md` & `development-plan.md`) — Notes: `[...]`

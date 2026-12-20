@@ -1,49 +1,26 @@
-# Modular Multi-Agent Engineering Framework (`.agents/`)
+# Multi-Agent Engineering Framework (`.agents/`)
 
-A portable, plug-and-play engineering framework built on **principal-level engineering standards** across **Odin (Staff L6+)**, **Loki (SDE3 L5)**, and **Thor (Developer L4)**, with **Human-in-the-Loop (HITL)** review gates at every stage.
-
-Drop `AGENTS.md` and `.agents/` into **any repository**—agents dynamically discover the project's stack, packages, error contracts, indexes, `>= 95%` coverage gates, API specs, and Bruno regression suites via [`project-context`](./skills/project-context/SKILL.md).
-
----
-
-## Folder Structure
+Plug-and-play governance for **Odin (L6+)**, **Loki (L5)**, and **Thor (L4)** optimized for **minimum tokens**, **high implementation accuracy**, and **8 fail-closed Human-in-the-Loop gates (`G0–G7`)**. *(Human-facing overview — not auto-loaded into turns.)*
 
 ```text
 .agents/
-├── README.md                                       # Framework overview & directory guide
-├── agents/                                         # Modular subagent personas (tools, skills, hard gates)
-│   ├── odin.md                                     # Staff Engineer (L6+): HLD, ADRs, Staff Review
-│   ├── loki.md                                     # SDE3 (L5): LLD, Dev Plan, SDE3 Review
-│   └── thor.md                                     # Developer (L4): Clean Code, >=95% JUnit, Bruno, CL & Git
-├── skills/                                         # Core role playbooks + shared engineering craft skills
-│   ├── project-context/SKILL.md                    # Step 0: Dynamic stack, package & quality gate discovery
-│   ├── odin-staff-engineer/SKILL.md                # Odin Stage 1 (HLD/ADR + Gate 1) & Stage 4 (Staff Review)
-│   ├── loki-sde3-engineer/SKILL.md                 # Loki Stage 2 (LLD/Dev Plan + Gate 2) & Stage 4 (SDE3 Review)
-│   ├── thor-developer/SKILL.md                     # Thor Stage 3 (Feature Impl + CL) & Stage 5 (Branch + Push Gate)
-│   ├── clean-code-and-standards/SKILL.md           # Clean Code, SOLID, Coding Standards, Security & Perf
-│   ├── code-review/SKILL.md                        # Code Review Standard & Human CL Package Protocol
-│   └── system-design-and-reliability/SKILL.md      # System Design Docs, SRE SLOs, STRIDE Threat Model, FMEA & PRR
-├── templates/                                      # Standardized artifacts saved to docs/design/<feature-slug>/
-│   ├── hld-template.md                             # Stage 1: High-Level Design (System Design Doc)
-│   ├── adr-template.md                             # Stage 1: Architecture Decision Record (One-Way/Two-Way Doors)
-│   ├── lld-template.md                             # Stage 2: Implementation-Ready LLD + ESR Indexes + Flows
-│   ├── dev-plan-template.md                        # Stage 2: Ordered Vertical Feature Breakdown & Test Plan
-│   ├── cl-template.md                              # Stage 3/4: Changelist Package (Loki+Odin -> Human Gate 3)
-│   └── pr-template.md                              # Stage 5: Pull Request description template
-└── references/                                     # On-demand deep engineering manuals
-    ├── delivery-lifecycle.md                       # End-to-end 5-Stage Lifecycle & 4 Human-in-the-Loop Gates
-    ├── coding-standards.md                         # Clean Code & Coding Standards Reference Manual
-    └── code-review-guide.md                        # Code Review Guide & Severity Rubric Manual
+├── README.md                              # Human overview (not auto-loaded)
+├── scripts/verify-gates.sh                # Deterministic checks & cached Step 0 snapshot
+├── cache/repo-snapshot.md                 # Gitignored Step 0 cache (generated on demand)
+├── agents/{odin,loki,thor}.md             # Thin persona routers (write scopes & skill loading)
+├── skills/
+│   ├── project-context/SKILL.md           # Step 0 snapshot reuse & G0
+│   ├── odin-staff-engineer/SKILL.md       # Stage 1 HLD/ADR & Stage 4 Staff delta review
+│   ├── loki-sde3-engineer/SKILL.md        # Stage 2 LLD/Ledger/Plan & Stage 4 SDE3 delta review
+│   ├── thor-developer/SKILL.md            # Stage 3 slice loop (G3.N), CL (G5), Git (G6/G7)
+│   ├── clean-code-and-standards/SKILL.md  # Compact Clean Code, SOLID, security & FIRST checklist
+│   ├── code-review/SKILL.md               # Evidence-based delta review rubric & G4 guard
+│   └── system-design-and-reliability/SKILL.md # Principal design, SLOs, STRIDE, FMEA, PRR
+├── templates/                             # Lean YAML-gated templates (hld, adr, lld, contract-ledger, dev-plan, cl, pr)
+└── references/                            # On-demand deep manuals (delivery-lifecycle, coding-standards, code-review-guide)
 ```
 
----
-
-## 5-Stage Lifecycle & 4 Human-in-the-Loop Gates
-
-| Stage | Owner | Deliverables (`docs/design/<slug>/`) | Mandatory Human-in-the-Loop Gate |
-| :-: | :--- | :--- | :--- |
-| **1** | **Odin** (Staff L6+) | `hld.md`, `adr-*.md`, Mermaid architecture & threat model | **Human Gate 1**: Human reviews & approves HLD + ADRs (zero code written) |
-| **2** | **Loki** (SDE3 L5) | `lld.md`, feature-sliced `development-plan.md` | **Human Gate 2**: Human reviews & approves LLD + Dev Plan (zero code written) |
-| **3** | **Thor** (Dev L4) | Feature-by-feature Clean Code, `>= 95%` JUnit, full Bruno suite, `changelist.md` | Submits `changelist.md` to Loki & Odin |
-| **4** | **Loki** + **Odin** -> **Human** | Internal dual code review -> finalized `changelist.md` | **Human Gate 3**: After Loki & Odin `LGTM`, human reviews & approves final CL |
-| **5** | **Thor** / Coordinator | Feature branch + atomic Conventional Commits + PR draft | **Human Gate 4**: Human explicitly confirms before `git push` |
+## Quick Start
+1. Drop `AGENTS.md` and `.agents/` into any repository (add `.agents/cache/` to `.gitignore`).
+2. Optional: create `.agents/project-gates.env` to override auto-detected `GATE_FORMAT_CMD`, `GATE_TEST_CMD`, `GATE_COVERAGE_CMD`, or `GATE_BRUNO_CMD`.
+3. Run `.agents/scripts/verify-gates.sh --init-snapshot` once at Step 0, then `.agents/scripts/verify-gates.sh --quick|--slice|--full` at each gate.

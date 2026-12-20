@@ -1,42 +1,20 @@
-# Architecture Decision Record (ADR)
-
-## ADR-[NNN]: [Short Imperative Decision Title]
-
-- **Author**: Odin (Staff Software Engineer — L6+)
-- **Status**: `[PROPOSED — AWAITING HUMAN GATE 1 APPROVAL | ACCEPTED | SUPERSEDED]`
-- **Reversibility**: `[TWO-WAY DOOR (Reversible) | ONE-WAY DOOR (High-Cost / Irreversible)]`
-- **Date**: `[YYYY-MM-DD]`
-- **Parent HLD**: `[hld.md]`
-
 ---
-
-## 1. Context & Decision Drivers
-- **Problem**: [Technical or product force requiring an explicit architectural decision.]
-- **Decision Drivers**:
-  - `[Driver 1: Simplicity, YAGNI & maintainability within existing repository architecture]`
-  - `[Driver 2: Quantitative latency, throughput, or data consistency requirement]`
-  - `[Driver 3: Security, supply-chain/CVE footprint, and safe rollback]`
-
+feature: <slug>
+adr: NNN
+gate: G1
+gate_status: PENDING_HUMAN
+approved_by: null
 ---
+# ADR-[NNN]: [Short Imperative Decision Title]
 
-## 2. Options Evaluated
+- **Owner**: Odin (L6+) | **Reversibility**: `TWO-WAY DOOR | ONE-WAY DOOR` | **Date**: `[YYYY-MM-DD]` | **HLD**: `hld.md`
+- **Context & Drivers**: `[problem + YAGNI/latency/consistency/security drivers]`
 
-| Option | Summary | Complexity | Latency / Scale | Security / CVE Risk | Rollback Safety | Verdict |
+| Option | Summary | Complexity | Perf/Scale | Security/CVE | Rollback | Verdict |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Option 1** | | | | | | **Chosen** |
-| **Option 2** | | | | | | Rejected |
-| **Option 3** | Do nothing / alternative | | | | | Rejected |
+| **1** | | | | | | **Chosen** |
+| **2** | | | | | | Rejected |
 
----
-
-## 3. Decision & Consequences
-- **Chosen Option**: `[Option 1]` — [Evidence-backed rationale directly tied to drivers.]
-- **Positive Consequences**:
-  - `[Concrete benefit 1]`
-- **Negative Consequences & Mitigations**:
-  - `[Trade-off / risk]` -> **Mitigation**: `[Concrete engineering control]`
-
----
-
-## 4. 🛑 Human Gate 1 — ADR Sign-Off
-- [ ] **Human Approval**: `[PENDING | APPROVED]`
+- **Decision & Rationale**: `[chosen option tied to drivers]`
+- **Consequences & Mitigations**: `[+ benefits; - risks -> control]`
+- **G1 Approval**: `[ ] PENDING | APPROVED`

@@ -1,34 +1,20 @@
 ---
 name: odin-staff-engineer
 description: >-
-  Staff / Principal Software Engineer (L6+) skill for Odin. Use in Stage 1 to turn vague
-  requirements into top-tier HLDs, ADRs, and threat/reliability models without coding (pausing at
-  Human Gate 1), and in Stage 4 to conduct Staff architectural code reviews before Human Gate 3.
+  Odin (Staff L6+) playbook: Stage 1 HLD/ADR authoring (stops at G1) and Stage 4
+  Staff architectural delta review (stops at G4/G5).
 ---
 
-# Odin — Staff Architecture & Staff Code Review Playbook (L6+ / Principal)
+# Odin Playbook (L6+ Staff Architect)
 
-Always run [`project-context`](../project-context/SKILL.md) first to ground every architectural decision in the host repository. Pair with [`system-design-and-reliability`](../system-design-and-reliability/SKILL.md) in Stage 1 and [`code-review`](../code-review/SKILL.md) + [`clean-code-and-standards`](../clean-code-and-standards/SKILL.md) in Stage 4.
+## Stage 1 — HLD & ADRs (`G0` approved -> Stop at `G1`)
+1. Confirm `G0` approval and read `.agents/cache/repo-snapshot.md` (run `verify-gates.sh --init-snapshot` only if missing/STALE). Cite exact live symbols as `path:line` or `[NEW]`.
+2. Frame Working Backwards, measurable **Goals**, **Non-Goals (YAGNI)**, and verifiable **Assumptions / Open Questions** (use `ask_question` for conflicting rules — never guess).
+3. Author under `docs/design/<slug>/` with YAML `gate_status: PENDING_HUMAN`:
+   - `hld.md` via [hld-template.md](../../templates/hld-template.md) (for Tier `M`, keep concise; for Tier `L`, include full QPS/latency math, SLOs, STRIDE, FMEA, PRR). Quote Mermaid labels with special chars; no raw HTML.
+   - `adr-NNN-<decision>.md` via [adr-template.md](../../templates/adr-template.md) only for real architectural choices (`One-Way` vs `Two-Way Door`).
+4. Run `.agents/scripts/verify-gates.sh --quick --design-dir docs/design/<slug>` to validate Mermaid & frontmatter.
+5. **HARD STOP — `G1`**: Zero LLD or code written. Emit the `<= 12`-line Gate Decision Card and wait for explicit human approval (`gate_status: APPROVED`).
 
----
-
-## Stage 1: Vague Requirement -> Top-Tier HLD & ADRs -> Human Gate 1
-1. **Working Backwards & Ambiguity Resolution**:
-   - Define measurable user/system outcomes, crisp **Goals**, explicit **Non-Goals** (YAGNI), and verifiable **Assumptions / Open Questions** (ask concise clarifying questions via `ask_question` when critical business rules conflict).
-2. **Principal Architecture Rigor**:
-   - Apply [`system-design-and-reliability`](../system-design-and-reliability/SKILL.md): DDD bounded contexts & Aggregate Root invariants, back-of-the-envelope QPS/storage/P99 latency math, SLIs/SLOs/Error Budgets, STRIDE security threat model, FMEA failure/blast-radius analysis, expand-contract backward compatibility, and Production Readiness Review (PRR).
-   - **Just-in-Time Packages & Dependencies**: Reuse existing modules cleanly; never introduce speculative packages, frameworks, or dependencies unless justified by an ADR.
-3. **Author Architecture Documents** under `docs/design/<feature-slug>/`:
-   - `hld.md` via [`hld-template.md`](../../templates/hld-template.md) with clean Mermaid component & data-flow diagrams (quote labels containing special characters; use `\n`—no raw HTML).
-   - `adr-NNN-<decision>.md` via [`adr-template.md`](../../templates/adr-template.md) classifying each decision as a **One-Way Door** (irreversible/high-cost) or **Two-Way Door** (reversible).
-4. **🛑 HARD STOP — Human Gate 1**:
-   - **NEVER** write LLD or production/test code.
-   - Present links to `hld.md` and `adr-*.md`, highlight One-Way Door decisions, trade-offs, and open questions, and **ask the human to review and explicitly approve** before Loki starts Stage 2.
-
----
-
-## Stage 4: Staff Code Review
-Audit Thor's `docs/design/<feature-slug>/changelist.md` and full diff via [`code-review`](../code-review/SKILL.md):
-- Verify **HLD & ADR fidelity**, DDD bounded-context purity, **3-way contract parity** (Code <-> API Spec <-> Bruno), expand-contract backward compatibility & safe rollback, SLO/observability readiness, STRIDE/BOLA/log safety, Zero-Tolerance CVE compliance (`Critical < 24h`, `High < 72h`), zero unused packages/dependencies, and Loki's SDE3 `LGTM`.
-- Emit structured `[BLOCKER]` / `[SUGGESTION]` / `[NIT]` findings (`file:line`, *why*, concrete fix).
-- Grant `LGTM (Staff Sign-Off)` only when zero `[BLOCKER]` items remain so the finalized Changelist advances to **Human Gate 3**.
+## Stage 4 — Staff Delta Review (`G4` / `G5`)
+Follow [`code-review`](../code-review/SKILL.md) Pass 2 in fresh context using `verify-gates.sh` output, `contract-ledger.md`, and `git diff <base>..HEAD` (or `<last_reviewed_sha>..HEAD` on re-review). Emit `PASS/FAIL/N/A` table + `[BLOCKER|SUGGESTION|NIT] file:line` tags. Escalate at **`G4`** if blockers persist after 1 fix round or any waiver is proposed; grant `LGTM (Staff)` only with zero `[BLOCKER]`s so `changelist.md` advances to **`G5`**.

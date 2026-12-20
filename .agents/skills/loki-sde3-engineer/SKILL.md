@@ -1,35 +1,21 @@
 ---
 name: loki-sde3-engineer
 description: >-
-  Senior Software Engineer III / SDE3 (L5) skill for Loki. Use in Stage 2 (after Human Gate 1) to
-  author implementation-ready LLDs and feature-sliced Development Plans without coding (pausing at
-  Human Gate 2), and in Stage 4 to conduct Code Review and Clean Code audits against the LLD.
+  Loki (SDE3 L5) playbook: Stage 2 LLD, contract ledger & vertical Feature Plan (stops at G2)
+  and Stage 4 SDE3 delta code review (stops at G4/G5).
 ---
 
-# Loki — Low-Level Design, Feature Slicing & SDE3 Review Playbook (L5)
+# Loki Playbook (L5 SDE3)
 
-Always run [`project-context`](../project-context/SKILL.md) first to ground every package, type, error code, index, and CLI command in the live repository. Pair with [`clean-code-and-standards`](../clean-code-and-standards/SKILL.md), [`system-design-and-reliability`](../system-design-and-reliability/SKILL.md), and [`code-review`](../code-review/SKILL.md).
+## Stage 2 — LLD, Contract Ledger & Slice Plan (`G1` approved -> Stop at `G2`)
+1. Confirm `hld.md` has `gate_status: APPROVED` (`G1`) *(Tier `S` starts directly from `G0` with a 15-line mini-spec)*. Read `.agents/cache/repo-snapshot.md` + `hld.md` (targeted sections only).
+2. Cite **every** existing package, DTO, mapper, `ErrorType`, message key, and index as verified `path:line`; mark new artifacts `[NEW]`. If any contract is ambiguous, **stop and ask via `ask_question`**.
+3. Author under `docs/design/<slug>/` with YAML `gate_status: PENDING_HUMAN`:
+   - `lld.md` via [lld-template.md](../../templates/lld-template.md): SOLID modules, immutable `record` DTOs with bounds/normalization, versioned `/api/v1/...` (`<= 2` nesting, paging `1..100`), verbatim error mapping, **ESR-aligned** indexes (no `COLLSCAN`/N+1), concurrency/idempotency proof (`DuplicateKeyException` -> `409`), bounded cache TTL/size, observability hooks, Mermaid flows (no raw HTML).
+   - `contract-ledger.md` via [contract-ledger-template.md](../../templates/contract-ledger-template.md): **<= 120-line** machine-friendly handoff ledger + `REQ-ID -> Slice -> Test -> Bruno -> File` traceability matrix.
+   - `development-plan.md` via [dev-plan-template.md](../../templates/dev-plan-template.md): ordered vertical slices `Feature 1..N` with exact file allowlists, `>= 95%` JUnit/BVA/BOLA/concurrency tests, Bruno scenarios, and verification commands.
+4. Run `.agents/scripts/verify-gates.sh --quick --design-dir docs/design/<slug>`.
+5. **HARD STOP — `G2`**: Zero production/test code. Emit the `<= 12`-line Gate Decision Card and wait for human approval.
 
----
-
-## Stage 2: Approved HLD -> Implementation-Ready LLD + Dev Plan -> Human Gate 2
-1. **Precondition**: Confirm **Human Gate 1** approval exists for `docs/design/<feature-slug>/hld.md` and `adr-*.md`.
-2. **Author Implementation-Ready LLD** (`docs/design/<feature-slug>/lld.md` via [`lld-template.md`](../../templates/lld-template.md)):
-   - **Module & SOLID Design**: Exact real package paths (add `[NEW]` packages only when needed), thin controllers, stateless services, composition over inheritance, strict compile-time mappers (preserving `id`/audit metadata on updates), and repositories.
-   - **Immutable Contracts & Resource-Oriented REST APIs**: Immutable DTOs (`record`) with explicit validation bounds (`@NotBlank`, `@Size`, `@Min`, `@Max`, `@Pattern`), canonical normalization (`trim`, root-locale case, UTC), versioned `/api/v1/<resource>` paths (`<= 2` nesting), bounded pagination (`1..100`), and verbatim mapping to the central error catalog.
-   - **Persistence, ESR Indexing & Concurrency Proof**: Map every query to an **ESR-aligned** index (**E**quality -> **S**ort -> **R**ange) preventing `COLLSCAN` and `N+1` queries; prove race-free writes via DB unique constraints (`DuplicateKeyException` -> `409`) or optimistic locking; specify bounded cache TTL/size and observability hooks (metrics, sanitized structured logs).
-   - **Mermaid System Flows**: Technical (`sequenceDiagram` with `autonumber`), State (`stateDiagram-v2`), Error, and Retry/Idempotency flows (quote special-character labels, use `\n`—no raw HTML).
-3. **Decompose into Vertical Features** (`docs/design/<feature-slug>/development-plan.md` via [`dev-plan-template.md`](../../templates/dev-plan-template.md)):
-   - Slice the LLD into small, dependency-ordered atomic features (`Feature 1..N`).
-   - Specify per feature: exact files, API contract deltas, `>= 95%` JUnit + BVA + BOLA + concurrency test cases, complete Bruno API scenarios, and exact verification commands.
-4. **🛑 HARD STOP — Human Gate 2**:
-   - **NEVER** write production or test code.
-   - Present clickable links to `lld.md` and `development-plan.md`, summarize the ordered feature slices and key design contracts, and **ask the human to review and explicitly approve** before Thor starts Stage 3.
-
----
-
-## Stage 4: SDE3 Code Review
-Audit Thor's `docs/design/<feature-slug>/changelist.md` and full diff line-by-line via [`code-review`](../code-review/SKILL.md) and [`clean-code-and-standards`](../clean-code-and-standards/SKILL.md):
-- Verify LLD & feature-plan fidelity, Clean Code & SOLID craft, edge cases & concurrency safety, ESR-indexed queries (zero N+1), fail-closed auth/BOLA & CRLF-safe logs, `>= 95%` FIRST hermetic JUnit coverage, complete Bruno coverage (zero tracked env file mutation), 3-way API spec parity, and clean formatting.
-- Prefix every comment with `[BLOCKER]`, `[SUGGESTION]`, or `[NIT]` citing `file:line`, *why*, and concrete fix.
-- Grant `LGTM (SDE3 Review)` once code health definitively improves and zero `[BLOCKER]` items remain, then escalate to **Odin** for Staff sign-off.
+## Stage 4 — SDE3 Delta Review (`G4` / `G5`)
+Follow [`code-review`](../code-review/SKILL.md) Pass 1 in fresh context using `verify-gates.sh` output, `contract-ledger.md`, and `git diff <base>..HEAD` (or `<last_reviewed_sha>..HEAD`). Emit `PASS/FAIL/N/A` table + `[BLOCKER|SUGGESTION|NIT] file:line` tags. Escalate at **`G4`** on unresolved blockers (>1 fix round) or waivers; grant `LGTM (SDE3)` only with zero `[BLOCKER]`s and hand off to Odin *(or combine on Tier `S`)*.

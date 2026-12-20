@@ -1,67 +1,39 @@
-# Changelist (CL) Review Package
-
-## CL: [Feature / Change Title]
-
-- **Author**: Thor (Software Engineer — L4)
-- **Design Traceability**: `hld.md` (Human Gate 1 ✅) | `lld.md` & `development-plan.md` (Human Gate 2 ✅)
-- **Internal Review Status**: Loki (SDE3 L5): `[PENDING | CHANGES REQUESTED | LGTM]` | Odin (Staff L6+): `[PENDING | CHANGES REQUESTED | LGTM]`
-- **Human Gate 3 Status**: `[PENDING — AWAITING HUMAN CL APPROVAL | APPROVED | CHANGES REQUESTED]`
-- **Date**: `[YYYY-MM-DD]`
-
 ---
-
-## 1. Executive Summary & Feature Traceability
-- **What Changed & Why**: [Concise high-signal explanation of the completed features.]
-- **Features Delivered**:
-  - [x] **Feature 1**: `[Summary + LLD section]`
-  - [x] **Feature 2**: `[Summary + LLD section]`
-
+feature: <slug>
+tier: S | M | L
+gate: G5
+gate_status: PENDING_HUMAN
+approved_by: null
+base_sha: <git-sha>
+last_reviewed_sha: <git-sha>
 ---
+# Changelist (CL): [Feature / Change Title]
 
-## 2. File-by-File Changelist Map
-| Category | File Path | Action (`NEW` / `MOD` / `DEL`) | Summary |
-| :--- | :--- | :---: | :--- |
-| **Production Code** | `[path/to/File]` | `NEW` | `[Concise purpose]` |
-| **Config / Indexes** | `[path/to/index-config.yml]` | `MOD` | `[ESR index added]` |
-| **API Specs (3-Way Parity)** | `[path/to/api-docs/*.json]` | `MOD` | `[Endpoints & schemas synced]` |
-| **Hermetic JUnit Tests** | `[path/to/*Test.java]` | `NEW` | `[Unit + Integration + BVA + BOLA]` |
-| **Bruno API Suite** | `[bruno/regression-test/...]` | `NEW` | `[All happy/auth/BOLA/BVA/error scenarios]` |
+- **Author**: Thor (L4) | **Trace**: `G0 ✅ | G1 ✅ | G2 ✅ | G3.1..N ✅`
+- **Reviews**: Loki (L5): `[PENDING|LGTM]` | Odin (L6+): `[PENDING|LGTM]` | **G5 Human**: `[PENDING|APPROVED]`
 
----
+## 1. Summary & File Map
+- **What & Why**: `[<= 3 lines]`
+| Category | File | Action | Purpose |
+| :--- | :--- | :-: | :--- |
+| Prod / Config / Spec / Test / Bruno | `[path]` | `NEW\|MOD\|DEL` | `[summary]` |
 
-## 3. Automated Quality & Verification Evidence
-| Quality Gate | Requirement | Command Executed | Result |
-| :--- | :--- | :--- | :---: |
-| **Formatting & Linting** | Zero style / compiler warnings | `[formatter command]` | `[PASS]` |
-| **Hermetic Unit & IT Suite** | 100% deterministic pass | `[test command]` | `[PASS — X/X tests]` |
-| **Coverage Verification** | `>= 95%` line coverage hard gate | `[coverage command]` | `[PASS — XX.X% line]` |
-| **API Spec Validation** | Valid JSON & zero duplicate keys | `[spec check]` | `[PASS]` |
-| **Bruno API Regression** | All scenarios pass; tracked env files clean | `[bruno command]` | `[PASS — X/X reqs, Y/Y asserts]` |
+## 2. Deterministic Proof (`verify-gates.sh --full`)
+| Gate | Command / Check | Result |
+| :--- | :--- | :-: |
+| Hygiene / Scope | `git status` + tracked Bruno env clean | `[PASS]` |
+| Format / Lint | `[formatter cmd]` | `[PASS]` |
+| Tests & Coverage | `[test cmd + XML % >= 95%]` | `[PASS — X/X, XX.X%]` |
+| API Spec & Parity | JSON/dup-key + Ctrl <-> OpenAPI <-> Bruno | `[PASS]` |
+| Bruno Regression | `[bruno cmd]` | `[PASS — X/X reqs]` |
 
----
+## 3. Risk, Compat, Rollback & CVE Check
+- `[Additive compat | fail-closed auth/BOLA/CRLF-safe logs | 0 Crit/High CVEs | revert steps]`
 
-## 4. Risk, Backward Compatibility & Rollback Check
-- **Backward Compatibility**: `[Confirmed additive wire/DB/index evolution]`
-- **Security & CVE Posture**: `[Fail-closed auth/BOLA verified; CRLF-safe logging; zero Critical/High CVEs]`
-- **Rollback Plan**: `[Exact safe revert procedure]`
+## 4. Review Log (`G4` Escalations / Waivers / Resolved Blockers)
+- **Loki (L5)**: `[verdict + resolved [BLOCKER] file:line or None]`
+- **Odin (L6+)**: `[verdict + resolved [BLOCKER] file:line or None]`
+- **Waivers / Deferred `[SUGGESTION]`/`[NIT]`**: `[None | list]`
 
----
-
-## 5. Dual Internal Code Review Log
-
-### Pass 1 — Loki (SDE3 L5 — LLD, Clean Code & Test Rigor)
-- **Verdict**: `[PENDING | LGTM]`
-- **Findings Log**:
-  - `[None / Resolved [BLOCKER] #1 -> file:line + fix verified]`
-
-### Pass 2 — Odin (Staff L6+ — HLD, ADRs & Architectural Sign-Off)
-- **Verdict**: `[PENDING | LGTM]`
-- **Findings Log**:
-  - `[None / Resolved [BLOCKER] #1 -> file:line + fix verified]`
-
----
-
-## 6. 🛑 Human Gate 3 — Final Human CL Review & Approval
-> **Ready for Human Review only after BOTH Loki (SDE3) and Odin (Staff) record `LGTM` above.**
-- [ ] **Human CL Approval**: `[PENDING | APPROVED | CHANGES REQUESTED]` — Notes: `[...]`
-- **Next Step Upon Approval**: Stage 5 — Create feature branch + atomic Conventional Commits, then ask for **Human Gate 4** confirmation before `git push`.
+## 5. Gate G5 Sign-Off
+- [ ] `gate_status: APPROVED` — Next: `G6` (branch + staged files + commits) -> `G7` (`git push`)

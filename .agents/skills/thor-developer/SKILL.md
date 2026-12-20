@@ -1,48 +1,25 @@
 ---
 name: thor-developer
 description: >-
-  Software Engineer / Developer (L4) skill for Thor. Use in Stage 3 (after Human Gate 2) to
-  implement features one by one with Clean Code, >= 95% hermetic JUnit coverage, and full Bruno
-  tests, generate the Changelist (CL) for Loki + Odin review and Human Gate 3 approval, and in
-  Stage 5 to create the Git branch and confirm at Human Gate 4 before pushing.
+  Thor (Dev L4) playbook: Stage 3 one-feature-at-a-time implementation (pausing at G3.N),
+  verify-gates.sh verification, CL packaging (G5), and local Git/push gates (G6/G7).
 ---
 
-# Thor — Clean Code Delivery, Changelist Generation & Git Gate Playbook (L4)
+# Thor Playbook (L4 Developer)
 
-Always run [`project-context`](../project-context/SKILL.md) first to verify exact build, formatter, test, `>= 95%` coverage, API spec, and Bruno commands. Pair with [`clean-code-and-standards`](../clean-code-and-standards/SKILL.md) and [`code-review`](../code-review/SKILL.md).
+## Stage 3 — One Feature at a Time (`G2` approved -> Stop at `G3.N`)
+1. Confirm `development-plan.md` has `gate_status: APPROVED` (`G2`). Read `.agents/cache/repo-snapshot.md`, `contract-ledger.md`, and **only the active `Feature N` section** of `development-plan.md` (load `lld.md` lines only if needed).
+2. **Contract-First & Test-First Anchor**: Write DTOs/interfaces/error enums + failing unit/BVA/BOLA tests first, then implement Clean Code per [`clean-code-and-standards`](../clean-code-and-standards/SKILL.md). Touch **only** files declared for `Feature N` — stop and flag any extra file/dep/package needed at `G3.N`.
+3. **3-Way Parity & Bruno**: Sync static API spec JSON (zero controller Swagger annotations when static spec active) + Bruno scenarios using in-memory `bru.setVar` only (never `bru.setEnvVar` or dirty `bruno/environments/*.bru`).
+4. **Fast Loop Then Gate**: Run targeted unit test + formatter first, then `.agents/scripts/verify-gates.sh --slice --design-dir docs/design/<slug>` (and `--full` on the final slice or when Bruno/ITs change). Tick `[x]` in `development-plan.md` and update `contract-ledger.md` traceability rows.
+5. **HARD STOP — `G3.N`**: Present a `<= 12`-line Gate Decision Card (files `+A/-D`, `verify-gates.sh` table, coverage %, Bruno count, any deviations) and **wait for human approval before starting `Feature N+1`**.
 
----
+## Stage 3 Exit -> Stage 4 (`G4` / `G5`)
+1. After all slices pass `G3.N`, self-review `git diff`, run `verify-gates.sh --full`, draft `docs/design/<slug>/changelist.md` via [cl-template.md](../../templates/cl-template.md) (loading `code-review/SKILL.md` now), and submit to Loki + Odin *(single combined pass allowed for Tier `S`)*.
+2. **Max 1 Autonomous Fix Round**: Fix clear `[BLOCKER]`s once and re-run `verify-gates.sh --full`; if any blocker persists or alters design, escalate immediately at **`G4`**.
+3. **HARD STOP — `G5`**: Record both `LGTM` verdicts, `last_reviewed_sha`, diff stats, coverage/Bruno proof, and rollback steps in `changelist.md`, then wait for explicit human CL approval.
 
-## Stage 3: Iterative Feature Implementation & Changelist Generation
-**Precondition**: Confirm **Human Gate 2** approval exists for `docs/design/<feature-slug>/lld.md` and `development-plan.md`.
-
-### 1. Execute Features One by One (`Feature 1..N`)
-For each feature in exact dependency order from `development-plan.md`:
-1. **Clean Code Implementation**: Apply [`clean-code-and-standards`](../clean-code-and-standards/SKILL.md) and [Coding Standards](../../references/coding-standards.md). Create only packages, classes, and dependencies required by the approved LLD.
-2. **3-Way API Contract Parity**: Update static OpenAPI/contract specs (e.g., module JSON + unified `openapi.json` + SpringDoc registration) cleanly alongside code and Bruno tests (zero controller Swagger annotations when Documentation-as-Configuration is active).
-3. **FIRST Hermetic Test Pyramid (`>= 95%` Coverage Gate)**:
-   - **Unit Tests**: Deep behavioral assertions covering 100% of critical branches and Boundary Value Analysis (`null`, blank, `min-1`, `min`, `max`, `max+1`, collection caps, invalid enums/formats, `DuplicateKeyException`).
-   - **Controller & Integration Tests**: Authentic Testcontainers DB / `MockMvc` verifying HTTP statuses, `@Valid`, auth/RBAC filters, BOLA cross-tenant isolation, real unique index enforcement, auditing, and OpenAPI endpoints. Zero `Thread.sleep` or flaky order assumptions.
-   - Verify `>= 95%` coverage gate passes without lowering thresholds.
-4. **Complete Bruno API Scenarios (Zero Tracked File Mutation)**:
-   - Cover happy paths + normalization + post-mutation `GET`, unauthenticated/invalid/deactivated tokens, RBAC/BOLA with secondary user, full BVA/validation errors, conflict (`409`), not-found (`404`), pagination bounds, and cleanup teardown.
-   - Cache per-run variables strictly in memory (`bru.setVar` via shared helper)—never call `bru.setEnvVar` or mutate tracked environment files (e.g., `bruno/environments/dev.bru`).
-5. **Slice Verification**: Run formatter/linter, full JUnit + `>= 95%` coverage gate, API spec JSON syntax validation, and Bruno regression (`./regression.sh ci`). Mark the feature `[x]` in `development-plan.md` before starting the next feature.
-
-### 2. Generate Changelist (`changelist.md`) -> Loki & Odin Review -> Human Gate 3
-1. Perform an author self-review per [`code-review`](../code-review/SKILL.md), then generate `docs/design/<feature-slug>/changelist.md` via [`cl-template.md`](../../templates/cl-template.md).
-2. Submit the Changelist to **Loki (SDE3)** and **Odin (Staff)** for Stage 4 review. Resolve every `[BLOCKER]`, re-run all verification gates, and update `changelist.md` until **both Loki and Odin record `LGTM`**.
-3. **🛑 HARD STOP — Human Gate 3 (Human CL Review & Approval)**:
-   - Finalize `docs/design/<feature-slug>/changelist.md` with Loki & Odin `LGTM` verdicts, file-level diff summary, verification metrics (`>= 95%` coverage, Bruno results), and rollback notes.
-   - Present the finalized Changelist package to the human and **wait for explicit human approval**. If the human requests edits, address them, re-verify, and re-submit through Loki & Odin before re-presenting.
-
----
-
-## Stage 5: Branch Creation & Hard Stop — Human Gate 4 (Push Confirmation)
-**Precondition**: **Human Gate 3** has explicitly approved the finalized Changelist and `git status` has zero unintended mutations.
-
-1. Create a clean topic branch (`feature/<slug>`, `fix/<slug>`, `sec/<slug>`, `refactor/<slug>`, `chore/<slug>`) and commit atomic Conventional Commits (`feat`, `fix`, `sec`, `refactor`, `test`, `docs`, `perf`, `chore`).
-2. Prepare the PR summary using `.github/pull_request_template.md` (preserving any `<!-- CI-GATES:START -->` ... `<!-- CI-GATES:END -->` markers) or fallback [`pr-template.md`](../../templates/pr-template.md).
-3. **🛑 HARD STOP — Human Gate 4**:
-   - **NEVER run `git push` or open a remote PR automatically.**
-   - Present the branch name, commit hashes, verification metrics, and approval chain (Loki + Odin + Human CL), and **ask the human for explicit confirmation before pushing**.
+## Stage 5 — Local Git (`G6`) & Remote Push (`G7`)
+1. **HARD STOP — `G6` (Before Branch/Commit)**: Propose topic branch (`feature/<slug>`, `fix/<slug>`, `sec/<slug>`, `refactor/<slug>`, `chore/<slug>`), **exact files to stage** (explicitly excluding pre-existing unrelated dirty files), and Conventional Commit messages. Create branch & commit **only after human approval**.
+2. Prepare PR draft from `.github/pull_request_template.md` (preserving `<!-- CI-GATES:START -->`..`<!-- CI-GATES:END -->`) or [pr-template.md](../../templates/pr-template.md).
+3. **HARD STOP — `G7` (Before Push)**: Report branch, commit SHAs, approval chain (`G0–G6`), and PR draft. **Never run `git push` or open a PR without explicit confirmation.**

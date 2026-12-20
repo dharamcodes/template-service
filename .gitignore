@@ -44,3 +44,6 @@ out/
 **/.vault.*
 .DS_Store
 node_modules/
+
+### Multi-Agent Local Cache ###
+.agents/cache/

@@ -31,93 +31,46 @@ repositories {
 }
 
 ext {
-    springCloudVersion = "2026.0.0"
-    jwtVersion = "0.13.0"
-    jacksonVersion = "2.23.1"
-    jacksonAnnotationsVersion = "2.23"
-    tomcatVersion = "11.0.30"
-    openApiVersion = "3.3.0"
-    mapStruct = "1.6.3"
-    lombokMapstrucVersion = "0.2.0"
-    set('tomcat.version', tomcatVersion)
-}
-
-configurations.configureEach {
-    resolutionStrategy {
-        eachDependency { DependencyResolveDetails details ->
-            if (details.requested.group == 'com.fasterxml.jackson.core') {
-                if (details.requested.name == 'jackson-annotations') {
-                    details.useVersion jacksonAnnotationsVersion
-                    details.because 'Align jackson-annotations 2.x with jackson-databind 2.23.0'
-                } else if (details.requested.name == 'jackson-databind' || details.requested.name == 'jackson-core') {
-                    details.useVersion jacksonVersion
-                    details.because 'Enforce secure and aligned jackson 2.x across all configurations'
-                }
-            } else if (details.requested.group == 'org.apache.tomcat.embed') {
-                details.useVersion tomcatVersion
-                details.because 'Remediate CVE-2026-95517, CVE-2026-116561, and CVE-2026-121649 in Tomcat < 11.0.29'
-            }
-        }
-    }
+    springCloudVersion = '2026.0.1'
+    jwtVersion = '0.13.0'
+    openApiVersion = '3.3.0'
+    mapstructVersion = '1.6.3'
+    lombokMapstructVersion = '0.2.0'
 }
 
 dependencies {
     implementation 'org.springframework.cloud:spring-cloud-starter-vault-config'
     implementation 'org.springframework.boot:spring-boot-starter-web'
-    implementation 'org.springframework.boot:spring-boot-starter-jackson'
+    implementation 'org.springframework.boot:spring-boot-starter-data-mongodb'
+    implementation 'org.springframework.boot:spring-boot-starter-cache'
+    implementation 'org.springframework.boot:spring-boot-starter-security'
+    implementation 'org.springframework.boot:spring-boot-starter-validation'
+    implementation 'com.github.ben-manes.caffeine:caffeine'
+
     // Observability & Metrics
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
     runtimeOnly 'io.micrometer:micrometer-registry-prometheus'
 
-    implementation 'org.springframework.boot:spring-boot-starter-data-mongodb'
-    implementation 'org.springframework.boot:spring-boot-starter-cache'
-    implementation 'com.github.ben-manes.caffeine:caffeine'
-    implementation 'org.springframework.boot:spring-boot-starter-security'
-    implementation 'org.springframework.boot:spring-boot-starter-validation'
-    implementation "org.springdoc:springdoc-openapi-starter-webmvc-ui:$openApiVersion"
-    implementation "io.jsonwebtoken:jjwt-api:$jwtVersion"
-    implementation "org.mapstruct:mapstruct:$mapStruct"
-    // Explicit Jackson 2.x alignment to remediate Dependabot CVEs from jjwt-jackson:0.13.0
-    implementation "com.fasterxml.jackson.core:jackson-databind:$jacksonVersion"
-    implementation "com.fasterxml.jackson.core:jackson-core:$jacksonVersion"
-    implementation "com.fasterxml.jackson.core:jackson-annotations:$jacksonAnnotationsVersion"
+    // API Documentation & Mapping
+    implementation "org.springdoc:springdoc-openapi-starter-webmvc-ui:${openApiVersion}"
+    implementation "org.mapstruct:mapstruct:${mapstructVersion}"
+
+    // JWT
+    implementation "io.jsonwebtoken:jjwt-api:${jwtVersion}"
+    runtimeOnly "io.jsonwebtoken:jjwt-impl:${jwtVersion}"
+    runtimeOnly "io.jsonwebtoken:jjwt-jackson:${jwtVersion}"
 
     developmentOnly 'org.springframework.boot:spring-boot-devtools'
 
-    runtimeOnly "io.jsonwebtoken:jjwt-impl:$jwtVersion"
-    runtimeOnly "io.jsonwebtoken:jjwt-jackson:$jwtVersion"
-
     compileOnly 'org.projectlombok:lombok'
     annotationProcessor 'org.projectlombok:lombok'
-    annotationProcessor "org.projectlombok:lombok-mapstruct-binding:$lombokMapstrucVersion"
-    annotationProcessor "org.mapstruct:mapstruct-processor:$mapStruct"
+    annotationProcessor "org.projectlombok:lombok-mapstruct-binding:${lombokMapstructVersion}"
+    annotationProcessor "org.mapstruct:mapstruct-processor:${mapstructVersion}"
 
-    testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
-    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
     testImplementation 'org.testcontainers:testcontainers-junit-jupiter'
     testImplementation 'org.testcontainers:testcontainers-mongodb'
-
-    constraints {
-        implementation("com.fasterxml.jackson.core:jackson-databind:$jacksonVersion") {
-            because("Patches Dependabot CVEs from jjwt-jackson:0.13.0")
-        }
-        implementation("com.fasterxml.jackson.core:jackson-core:$jacksonVersion") {
-            because("Aligns jackson-core minor version with jackson-databind:$jacksonVersion")
-        }
-        implementation("com.fasterxml.jackson.core:jackson-annotations:$jacksonAnnotationsVersion") {
-            because("Aligns jackson-annotations minor version with jackson-databind:$jacksonVersion")
-        }
-        implementation("org.apache.tomcat.embed:tomcat-embed-core:$tomcatVersion") {
-            because("Remediates CVE-2026-95517, CVE-2026-116561, and CVE-2026-121649")
-        }
-        implementation("org.apache.tomcat.embed:tomcat-embed-el:$tomcatVersion") {
-            because("Aligns embedded Tomcat EL with patched Tomcat $tomcatVersion")
-        }
-        implementation("org.apache.tomcat.embed:tomcat-embed-websocket:$tomcatVersion") {
-            because("Aligns embedded Tomcat WebSocket with patched Tomcat $tomcatVersion")
-        }
-    }
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
 dependencyManagement {
@@ -138,28 +91,28 @@ spotless {
     }
     format 'misc', {
         target '**/*.gradle', '**/*.md', '.gitignore'
-        targetExclude 'build/**'
+        targetExclude 'build/**', '.gradle/**'
         leadingTabsToSpaces(4)
         trimTrailingWhitespace()
         endWithNewline()
     }
     format 'yaml', {
         target '**/*.yml', '**/*.yaml'
-        targetExclude 'build/**'
+        targetExclude 'build/**', '.gradle/**'
         leadingTabsToSpaces(2)
         trimTrailingWhitespace()
         endWithNewline()
     }
     format 'properties', {
         target '**/*.properties'
-        targetExclude 'build/**'
+        targetExclude 'build/**', '.gradle/**'
         leadingTabsToSpaces(2)
         trimTrailingWhitespace()
         endWithNewline()
     }
 }
 
-bootRun {
+tasks.named('bootRun') {
     jvmArgs '--sun-misc-unsafe-memory-access=allow'
 }
 
@@ -178,28 +131,24 @@ def jacocoExcludes = [
         'com/example/app/common/props/**'
 ]
 
-jacocoTestReport {
-    dependsOn test, compileJava, processResources
-    outputs.upToDateWhen { false }
-    outputs.cacheIf { false }
+def jacocoClassDirs = files(
+        sourceSets.main.output.classesDirs.asFileTree.matching {
+            exclude jacocoExcludes
+        }
+)
+
+tasks.named('jacocoTestReport') {
+    dependsOn tasks.named('test')
     reports {
         xml.required = true
         html.required = true
         csv.required = false
     }
-    classDirectories.setFrom(
-            files({
-                sourceSets.main.output.classesDirs.collect {
-                    fileTree(dir: it, exclude: jacocoExcludes)
-                }
-            })
-    )
+    classDirectories.setFrom(jacocoClassDirs)
 }
 
 tasks.named('jacocoTestCoverageVerification') {
-    dependsOn jacocoTestReport
-    outputs.upToDateWhen { false }
-    outputs.cacheIf { false }
+    dependsOn tasks.named('jacocoTestReport')
     violationRules {
         rule {
             element = 'BUNDLE'
@@ -210,19 +159,11 @@ tasks.named('jacocoTestCoverageVerification') {
             }
         }
     }
-    classDirectories.setFrom(
-            files({
-                sourceSets.main.output.classesDirs.collect {
-                    fileTree(dir: it, exclude: jacocoExcludes)
-                }
-            })
-    )
+    classDirectories.setFrom(jacocoClassDirs)
 }
 
 tasks.named('test') {
     useJUnitPlatform()
-    outputs.upToDateWhen { false }
-    outputs.cacheIf { false }
     maxParallelForks = 1
     maxHeapSize = '1024m'
     [
@@ -253,6 +194,6 @@ tasks.named('test') {
     }
 }
 
-tasks.named("check") {
-    dependsOn(tasks.named("jacocoTestCoverageVerification"))
+tasks.named('check') {
+    dependsOn tasks.named('jacocoTestCoverageVerification')
 }

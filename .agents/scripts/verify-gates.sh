@@ -15,10 +15,11 @@ GATES_ENV="${REPO_ROOT}/.agents/project-gates.env"
 
 usage() {
     cat <<'EOF'
-Usage: verify-gates.sh [--quick | --slice | --full | --init-snapshot] [--design-dir DIR] [--base REF]
-  --quick         Read-only hygiene, snapshot, JSON/duplicate-key, 3-way parity, diff-lint & gate YAML checks (default)
+Usage: verify-gates.sh [--quick | --slice | --full | --release | --init-snapshot] [--design-dir DIR] [--base REF]
+  --quick         Read-only hygiene, snapshot, JSON/dup-key, 3-way parity, diff-lint, agent config & gate YAML checks (default)
   --slice         --quick + stack formatter/test check (parses existing/new coverage XML)
-  --full          --slice + full coverage gate (+ Bruno regression if configured)
+  --full          --slice + full coverage gate (+ Bruno CI regression if configured)
+  --release       End-of-flow runner (run-e2e-flow.sh): --full + local full-stack deploy + Bruno deploy + teardown
   --init-snapshot Generate/refresh gitignored .agents/cache/repo-snapshot.md (<= 60 lines)
   --design-dir    Validate gate_status YAML frontmatter & Mermaid HTML safety in DIR
   --base          Git ref for diff-based security/hygiene scan (default: HEAD)
@@ -30,6 +31,7 @@ while [[ $# -gt 0 ]]; do
         --quick) MODE="quick"; shift ;;
         --slice) MODE="slice"; shift ;;
         --full) MODE="full"; shift ;;
+        --release) MODE="release"; shift ;;
         --init-snapshot) MODE="init-snapshot"; shift ;;
         --design-dir) DESIGN_DIR="${2:-}"; shift 2 ;;
         --base) DIFF_BASE="${2:-HEAD}"; shift 2 ;;
@@ -44,6 +46,14 @@ cd "${REPO_ROOT}"
 if [[ -f "${GATES_ENV}" ]]; then
     # shellcheck disable=SC1090
     source "${GATES_ENV}"
+fi
+
+# Auto-detect JAVA_HOME for non-interactive shells (e.g., SDKMAN lazy-loaded in ~/.zshrc)
+if [[ -z "${JAVA_HOME:-}" ]] && ! java -version >/dev/null 2>&1; then
+    if [[ -x "${HOME}/.sdkman/candidates/java/current/bin/java" ]]; then
+        export JAVA_HOME="${HOME}/.sdkman/candidates/java/current"
+        export PATH="${JAVA_HOME}/bin:${PATH}"
+    fi
 fi
 
 detect_stack() {
@@ -83,11 +93,43 @@ generate_snapshot() {
     local head_sha m_hash
     head_sha="$(git rev-parse --short HEAD 2>/dev/null || echo 'no-git')"
     m_hash="$(manifest_hash)"
-    python3 - "${STACK}" "${head_sha}" "${m_hash}" "${SNAPSHOT_FILE}" <<'PY'
-import datetime, glob, os, re, subprocess, sys
+    python3 - "${STACK}" "${head_sha}" "${m_hash}" "${SNAPSHOT_FILE}" "${GATE_PROJECT_NAME:-}" <<'PY'
+import datetime, glob, json, os, re, subprocess, sys
 
-stack, head_sha, m_hash, out_path = sys.argv[1:5]
+stack, head_sha, m_hash, out_path, override_name = sys.argv[1:6]
 ts = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+def detect_project_name():
+    if override_name:
+        return override_name
+    for sg in ("settings.gradle", "settings.gradle.kts"):
+        if os.path.isfile(sg):
+            m = re.search(r"rootProject\.name\s*=\s*[\"']([^\"']+)[\"']", open(sg, encoding="utf-8", errors="ignore").read())
+            if m:
+                return m.group(1)
+    if os.path.isfile("package.json"):
+        try:
+            name = json.load(open("package.json", encoding="utf-8")).get("name")
+            if name:
+                return name
+        except Exception:
+            pass
+    if os.path.isfile("pyproject.toml"):
+        m = re.search(r'^\s*name\s*=\s*"([^"]+)"', open("pyproject.toml", encoding="utf-8", errors="ignore").read(), re.M)
+        if m:
+            return m.group(1)
+    if os.path.isfile("go.mod"):
+        m = re.search(r"^\s*module\s+(\S+)", open("go.mod", encoding="utf-8", errors="ignore").read(), re.M)
+        if m:
+            return m.group(1).rstrip("/").split("/")[-1]
+    if os.path.isfile("pom.xml"):
+        txt = re.sub(r"<parent>.*?</parent>", "", open("pom.xml", encoding="utf-8", errors="ignore").read(), flags=re.S)
+        m = re.search(r"<artifactId>([^<]+)</artifactId>", txt)
+        if m:
+            return m.group(1).strip()
+    return os.path.basename(os.getcwd())
+
+project_name = detect_project_name()
 
 def first_existing(*paths):
     for p in paths:
@@ -158,12 +200,13 @@ ci_workflows = find_matches([".github/workflows/*.yml", ".github/workflows/*.yam
 
 lines = [
     "---",
+    f"project: {project_name}",
     f"generated_at: {ts}",
     f"head_sha: {head_sha}",
     f"manifest_hash: {m_hash}",
     f"stack: {stack}",
     "---",
-    "# Repo Context Snapshot (Cached Step 0 — Do Not Re-Discover While Fresh)",
+    f"# Repo Context Snapshot: `{project_name}` (Cached Step 0 — Do Not Re-Discover While Fresh)",
     f"- **Format**: `{cmds[0]}`",
     f"- **Test**: `{cmds[1]}`",
     f"- **Coverage**: `{cov_line}`",
@@ -359,12 +402,51 @@ if design_dir and os.path.isdir(design_dir):
 else:
     add("DesignDocs", "SKIP", "no --design-dir passed")
 
+# 8. Modular Agent & Skill Config Integrity
+agent_issues = []
+skills_cfg = ".agents/skills.json"
+skill_files = set(glob.glob(".agents/skills/*/SKILL.md"))
+if os.path.isfile(skills_cfg):
+    try:
+        cfg = json.load(open(skills_cfg, encoding="utf-8"))
+        for ent in cfg.get("entries", []):
+            ep = ent.get("path", "")
+            if not os.path.isdir(ep):
+                agent_issues.append(f"missing skill dir {ep}")
+            else:
+                skill_files.update(glob.glob(os.path.join(ep, "*", "SKILL.md")))
+    except Exception as exc:
+        agent_issues.append(f"skills.json: {exc}")
+for sm in sorted(skill_files):
+    stxt = open(sm, encoding="utf-8").read()
+    if not (re.search(r"^name:\s*\S+", stxt, re.M) and re.search(r"^description:", stxt, re.M)):
+        agent_issues.append(f"bad frontmatter {sm}")
+    for rel in re.findall(r"\]\((\.\./[^)#]+)\)", stxt):
+        target = os.path.normpath(os.path.join(os.path.dirname(sm), rel))
+        if not os.path.exists(target):
+            agent_issues.append(f"broken link in {sm}: {rel}")
+for af in sorted(glob.glob(".agents/agents/*.md")):
+    atxt = open(af, encoding="utf-8").read()
+    for ref in re.findall(r"\.agents/skills/[A-Za-z0-9_./-]+SKILL\.md", atxt):
+        if not os.path.isfile(ref):
+            agent_issues.append(f"broken ref in {os.path.basename(af)}: {ref}")
+if agent_issues:
+    add("AgentConfig", "FAIL", "; ".join(agent_issues[:4]))
+else:
+    add("AgentConfig", "PASS", f"skills.json valid; {len(skill_files)} modular skills; all refs & links ok")
+
 print(f"=== verify-gates ({stack} @ {curr_head}) ===")
 for name, status, detail in results:
     print(f"[{status:4s}] {name:12s} | {detail}")
 sys.exit(1 if fails else 0)
 PY
 }
+
+if [[ "${MODE}" == "release" ]]; then
+    E2E_ARGS=(--base "${DIFF_BASE}")
+    [[ -n "${DESIGN_DIR}" ]] && E2E_ARGS+=(--design-dir "${DESIGN_DIR}")
+    exec "${REPO_ROOT}/.agents/scripts/run-e2e-flow.sh" "${E2E_ARGS[@]}"
+fi
 
 run_quick_checks || FAILS=$((FAILS + 1))
 

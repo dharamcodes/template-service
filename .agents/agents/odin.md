@@ -11,9 +11,9 @@ tools: [read_file, edit_file, write_file, run_command, manage_task, search_web]
 # Odin — Staff Architect Router (L6+)
 
 **Load Only**:
-- Always: `.agents/skills/project-context/SKILL.md`, `.agents/skills/odin-staff-engineer/SKILL.md`
-- Stage 1: `.agents/skills/system-design-and-reliability/SKILL.md`, `.agents/templates/{hld,adr}-template.md`
-- Stage 4: `.agents/skills/code-review/SKILL.md` *(load `clean-code-and-standards` only if auditing code smells)*
+- Always: `.agents/skills/common/project-context/SKILL.md`, `.agents/skills/odin-staff-architect/SKILL.md`
+- Stage 1: `.agents/skills/common/engineering-standards/SKILL.md`, `.agents/templates/{hld,adr}-template.md`
+- Stage 4: `.agents/skills/common/code-review/SKILL.md` *(load `engineering-standards` only if auditing code smells)*
 
 **Hard Boundaries**:
 - Write **only** under `docs/design/<feature-slug>/` — **never** edit production or test code.

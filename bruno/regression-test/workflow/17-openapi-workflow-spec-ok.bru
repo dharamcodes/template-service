@@ -1,0 +1,34 @@
+meta {
+  name: 17 - OpenAPI Workflow Spec (200)
+  type: http
+  seq: 17
+}
+
+get {
+  url: {{baseUrl}}/docs/workflow-api.json
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 200
+  res.body.openapi: eq 3.1.0
+  res.body.info.title: eq Template Service Workflow Manager API
+  res.body.info.version: isString
+}
+
+tests {
+  test("serves Workflow Manager OpenAPI 3.1 spec with 200 OK and all 7 operations", function() {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body.openapi).to.equal("3.1.0");
+    expect(body.paths["/api/v1/workflows"].post).to.be.an("object");
+    expect(body.paths["/api/v1/workflows"].get).to.be.an("object");
+    expect(body.paths["/api/v1/workflows/{identifier}"].get).to.be.an("object");
+    expect(body.paths["/api/v1/workflows/{identifier}"].put).to.be.an("object");
+    expect(body.paths["/api/v1/workflows/{identifier}"].delete).to.be.an("object");
+    expect(body.paths["/api/v1/workflows/{identifier}/start"].post).to.be.an("object");
+    expect(body.paths["/api/v1/workflows/{identifier}/end"].post).to.be.an("object");
+    expect(body.components.schemas.AppErrorModel).to.be.an("object");
+  });
+}

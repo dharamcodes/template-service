@@ -11,3 +11,5 @@ springdoc:
         name: "2. Authentication API"
       - url: /docs/account-api.json
         name: "3. Account API"
+      - url: /docs/workflow-api.json
+        name: "4. Workflow Manager API"

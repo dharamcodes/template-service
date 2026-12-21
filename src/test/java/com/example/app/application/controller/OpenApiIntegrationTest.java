@@ -40,10 +40,11 @@ class OpenApiIntegrationTest extends BaseTestSetup {
         mockMvc.perform(get("/api-docs/swagger-config"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.urls").isArray())
-                .andExpect(jsonPath("$.urls.length()").value(3))
+                .andExpect(jsonPath("$.urls.length()").value(4))
                 .andExpect(jsonPath("$.urls[0].url").value("/docs/openapi.json"))
                 .andExpect(jsonPath("$.urls[1].url").value("/docs/auth-api.json"))
-                .andExpect(jsonPath("$.urls[2].url").value("/docs/account-api.json"));
+                .andExpect(jsonPath("$.urls[2].url").value("/docs/account-api.json"))
+                .andExpect(jsonPath("$.urls[3].url").value("/docs/workflow-api.json"));
     }
 
     @Test

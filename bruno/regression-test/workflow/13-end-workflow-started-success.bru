@@ -1,0 +1,30 @@
+meta {
+  name: 13 - End Workflow Started Success (200)
+  type: http
+  seq: 13
+}
+
+post {
+  url: {{baseUrl}}/api/v1/workflows/{{workflowIdentifier}}/end
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{jwtToken}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.state: eq ENDED
+}
+
+tests {
+  test("ends started workflow and returns 200 OK with ENDED and null substate", function() {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body.state).to.equal("ENDED");
+    expect(body.substate).to.equal(null);
+    expect(body.actualEndedAt).to.be.a("string");
+  });
+}

@@ -1,0 +1,31 @@
+meta {
+  name: 07 - List Workflows Paginated And Filtered Success (200)
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workflows?page=0&size=20&state=SCHEDULED
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{jwtToken}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.page: eq 0
+  res.body.size: eq 20
+}
+
+tests {
+  test("returns paginated SCHEDULED workflows scoped to caller", function() {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body.items).to.be.an("array");
+    expect(body.totalElements).to.be.at.least(1);
+    expect(body.items.some(w => w.identifier === bru.getVar("workflowIdentifier"))).to.equal(true);
+  });
+}

@@ -1,0 +1,32 @@
+meta {
+  name: 04 - Create Workflow Unauthenticated Unauthorized (401)
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/api/v1/workflows
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "name": "Unauth Workflow {{runId}}",
+    "startTime": "{{wfStartTime}}",
+    "endTime": "{{wfEndTime}}"
+  }
+}
+
+assert {
+  res.status: eq 401
+  res.body.errorCode: eq E0013
+}
+
+tests {
+  const path = require('path');
+  const config = require(path.resolve(bru.cwd(), 'configuration.js'));
+  test("rejects unauthenticated workflow create with 401 INVALID_TOKEN (E0013)", function() {
+    config.assertErrorResponse(expect, res, 401, "E0013");
+  });
+}

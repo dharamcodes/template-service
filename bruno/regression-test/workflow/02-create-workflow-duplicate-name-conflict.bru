@@ -1,0 +1,37 @@
+meta {
+  name: 02 - Create Workflow Duplicate Active Name Conflict (409)
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/v1/workflows
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{jwtToken}}
+}
+
+body:json {
+  {
+    "name": "bruno workflow {{runId}}",
+    "description": "Case-insensitive duplicate",
+    "startTime": "{{wfStartTime}}",
+    "endTime": "{{wfEndTime}}"
+  }
+}
+
+assert {
+  res.status: eq 409
+  res.body.errorCode: eq E0006
+}
+
+tests {
+  const path = require('path');
+  const config = require(path.resolve(bru.cwd(), 'configuration.js'));
+  test("rejects duplicate active workflow name with 409 DATA_EXISTS (E0006)", function() {
+    config.assertErrorResponse(expect, res, 409, "E0006");
+  });
+}

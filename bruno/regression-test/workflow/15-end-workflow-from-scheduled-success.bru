@@ -1,0 +1,52 @@
+meta {
+  name: 15 - End Workflow From Scheduled Success (200)
+  type: http
+  seq: 15
+}
+
+post {
+  url: {{baseUrl}}/api/v1/workflows/{{scheduledWorkflowIdentifier}}/end
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{jwtToken}}
+}
+
+script:pre-request {
+  const path = require('path');
+  const config = require(path.resolve(bru.cwd(), 'configuration.js'));
+  const baseUrl = config.getShared(bru, "baseUrl");
+  const token = config.getShared(bru, "jwtToken");
+  const runId = config.getShared(bru, "runId");
+  const resp = await fetch(`${baseUrl}/api/v1/workflows`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${token}`
+    },
+    body: JSON.stringify({
+      name: `Direct End Scheduled ${runId}`,
+      description: 'Created for direct SCHEDULED -> ENDED transition',
+      startTime: bru.getVar("wfStartTime"),
+      endTime: bru.getVar("wfEndTime")
+    })
+  });
+  const created = await resp.json();
+  config.setShared(bru, "scheduledWorkflowIdentifier", created.identifier);
+}
+
+assert {
+  res.status: eq 200
+  res.body.state: eq ENDED
+}
+
+tests {
+  test("ends a SCHEDULED workflow directly and returns 200 OK with ENDED", function() {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body.state).to.equal("ENDED");
+    expect(body.substate).to.equal(null);
+  });
+}

@@ -1,0 +1,50 @@
+meta {
+  name: 10 - Create Workflow Reuse Deleted Name Success (201)
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/api/v1/workflows
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{jwtToken}}
+}
+
+body:json {
+  {
+    "name": "Bruno Workflow {{runId}}",
+    "description": "Reused name after soft-delete",
+    "startTime": "{{wfStartTime}}",
+    "endTime": "{{wfEndTime}}"
+  }
+}
+
+script:post-response {
+  const path = require('path');
+  const config = require(path.resolve(bru.cwd(), 'configuration.js'));
+  if (res.getStatus() === 201) {
+    const body = res.getBody();
+    if (body && body.identifier) {
+      config.setShared(bru, "workflowIdentifier", body.identifier);
+    }
+  }
+}
+
+assert {
+  res.status: eq 201
+  res.body.state: eq SCHEDULED
+  res.body.isActive: eq true
+}
+
+tests {
+  test("allows recreating workflow with soft-deleted name and returns 201 Created", function() {
+    expect(res.getStatus()).to.equal(201);
+    const body = res.getBody();
+    expect(body.description).to.equal("Reused name after soft-delete");
+    expect(body.isActive).to.equal(true);
+  });
+}

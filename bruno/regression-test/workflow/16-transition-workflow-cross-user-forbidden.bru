@@ -1,0 +1,28 @@
+meta {
+  name: 16 - Transition Workflow Cross-User Forbidden (403)
+  type: http
+  seq: 16
+}
+
+post {
+  url: {{baseUrl}}/api/v1/workflows/{{workflowIdentifier}}/start
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{secondaryJwtToken}}
+}
+
+assert {
+  res.status: eq 403
+  res.body.errorCode: eq E0005
+}
+
+tests {
+  const path = require('path');
+  const config = require(path.resolve(bru.cwd(), 'configuration.js'));
+  test("rejects cross-user lifecycle transition with 403 ACCESS_DENIED (E0005)", function() {
+    config.assertErrorResponse(expect, res, 403, "E0005");
+  });
+}

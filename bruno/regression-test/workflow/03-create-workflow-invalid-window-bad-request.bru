@@ -1,0 +1,37 @@
+meta {
+  name: 03 - Create Workflow Invalid Window Bad Request (400)
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/v1/workflows
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{jwtToken}}
+}
+
+body:json {
+  {
+    "name": "Invalid Window {{runId}}",
+    "description": "Duration shorter than 2s",
+    "startTime": "{{wfStartTime}}",
+    "endTime": "{{wfShortEndTime}}"
+  }
+}
+
+assert {
+  res.status: eq 400
+  res.body.errorCode: eq E0039
+}
+
+tests {
+  const path = require('path');
+  const config = require(path.resolve(bru.cwd(), 'configuration.js'));
+  test("rejects workflow with duration < 2s with 400 VALIDATION_FAILED (E0039)", function() {
+    config.assertErrorResponse(expect, res, 400, "E0039");
+  });
+}

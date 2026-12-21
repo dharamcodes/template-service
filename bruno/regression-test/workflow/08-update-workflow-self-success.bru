@@ -1,0 +1,38 @@
+meta {
+  name: 08 - Update Workflow Self Success (200)
+  type: http
+  seq: 8
+}
+
+put {
+  url: {{baseUrl}}/api/v1/workflows/{{workflowIdentifier}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{jwtToken}}
+}
+
+body:json {
+  {
+    "name": "Bruno Workflow {{runId}}",
+    "description": "Updated description via PUT",
+    "startTime": "{{wfStartTime}}",
+    "endTime": "{{wfEndTime}}"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.description: eq Updated description via PUT
+}
+
+tests {
+  test("updates scheduled workflow metadata and returns 200 OK", function() {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body.description).to.equal("Updated description via PUT");
+    expect(body.state).to.equal("SCHEDULED");
+  });
+}

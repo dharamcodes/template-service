@@ -1,0 +1,28 @@
+meta {
+  name: 12 - Start Workflow Already Started Conflict (409)
+  type: http
+  seq: 12
+}
+
+post {
+  url: {{baseUrl}}/api/v1/workflows/{{workflowIdentifier}}/start
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{jwtToken}}
+}
+
+assert {
+  res.status: eq 409
+  res.body.errorCode: eq E0041
+}
+
+tests {
+  const path = require('path');
+  const config = require(path.resolve(bru.cwd(), 'configuration.js'));
+  test("rejects starting an already STARTED workflow with 409 INVALID_STATE_TRANSITION (E0041)", function() {
+    config.assertErrorResponse(expect, res, 409, "E0041");
+  });
+}

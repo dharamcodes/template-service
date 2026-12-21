@@ -1,0 +1,31 @@
+meta {
+  name: 05 - Get Workflow Self Success (200)
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workflows/{{workflowIdentifier}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{jwtToken}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.identifier: eq {{workflowIdentifier}}
+  res.body.state: eq SCHEDULED
+}
+
+tests {
+  test("returns owner workflow with 200 OK", function() {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body.identifier).to.equal(bru.getVar("workflowIdentifier"));
+    expect(body.state).to.equal("SCHEDULED");
+    expect(body.isActive).to.equal(true);
+  });
+}

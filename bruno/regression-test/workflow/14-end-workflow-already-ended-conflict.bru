@@ -1,0 +1,28 @@
+meta {
+  name: 14 - End Workflow Already Ended Conflict (409)
+  type: http
+  seq: 14
+}
+
+post {
+  url: {{baseUrl}}/api/v1/workflows/{{workflowIdentifier}}/end
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{jwtToken}}
+}
+
+assert {
+  res.status: eq 409
+  res.body.errorCode: eq E0041
+}
+
+tests {
+  const path = require('path');
+  const config = require(path.resolve(bru.cwd(), 'configuration.js'));
+  test("rejects ending an already ENDED workflow with 409 INVALID_STATE_TRANSITION (E0041)", function() {
+    config.assertErrorResponse(expect, res, 409, "E0041");
+  });
+}

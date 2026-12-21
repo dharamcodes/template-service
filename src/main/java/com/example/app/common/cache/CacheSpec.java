@@ -8,7 +8,8 @@ import lombok.RequiredArgsConstructor;
 @Getter
 @RequiredArgsConstructor
 public enum CacheSpec {
-    USER_DETAILS(Names.USER_DETAILS, 5_000L, Duration.ofSeconds(5), false);
+    USER_DETAILS(Names.USER_DETAILS, 5_000L, Duration.ofSeconds(5), false),
+    WORKFLOW_BY_ID(Names.WORKFLOW_BY_ID, 10_000L, Duration.ofSeconds(30), false);
 
     private final String cacheName;
     private final long maximumSize;
@@ -17,6 +18,7 @@ public enum CacheSpec {
 
     public static final class Names {
         public static final String USER_DETAILS = "userDetails";
+        public static final String WORKFLOW_BY_ID = "workflowById";
 
         private Names() {}
     }

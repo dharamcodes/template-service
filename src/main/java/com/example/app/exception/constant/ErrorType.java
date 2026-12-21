@@ -46,6 +46,7 @@ public enum ErrorType {
     UNSUPPORTED_MEDIA_TYPE(415, "E0038", "error.message.UNSUPPORTED_MEDIA_TYPE"),
     VALIDATION_FAILED(400, "E0039", "error.message.VALIDATION_FAILED"),
     MISSING_PARAMETER(400, "E0040", "error.message.MISSING_PARAMETER"),
+    INVALID_STATE_TRANSITION(409, "E0041", "error.message.INVALID_STATE_TRANSITION"),
     ;
 
     private final Integer code;

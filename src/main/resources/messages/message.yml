@@ -40,3 +40,4 @@ error:
     UNSUPPORTED_MEDIA_TYPE: Unsupported media type.
     VALIDATION_FAILED: Validation failed.
     MISSING_PARAMETER: Required parameter is missing.
+    INVALID_STATE_TRANSITION: Invalid workflow state transition.

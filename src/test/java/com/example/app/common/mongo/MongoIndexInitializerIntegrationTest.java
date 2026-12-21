@@ -30,7 +30,7 @@ class MongoIndexInitializerIntegrationTest extends BaseTestSetup {
     @DisplayName("Integration: Loads all YAML index definitions and creates them across MongoDB collections")
     void shouldLoadYamlDefinitionsAndCreateIndexesOnStartup() {
         assertThat(mongoIndexProps.isEnabled()).isTrue();
-        assertThat(mongoIndexProps.getDefinitions()).hasSize(5);
+        assertThat(mongoIndexProps.getDefinitions()).hasSize(9);
 
         assertIndexExists("accounts", "uniq_account_identifier", true);
         assertIndexExists("accounts", "uniq_account_active_email", true);

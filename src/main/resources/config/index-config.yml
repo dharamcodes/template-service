@@ -36,3 +36,41 @@ app:
           keys:
             - field: expiresAt
               direction: 1
+        - collection: workflows
+          name: uniq_workflow_identifier
+          unique: true
+          keys:
+            - field: identifier
+              direction: 1
+        - collection: workflows
+          name: uniq_workflow_owner_active_name
+          unique: true
+          partialFilter:
+            isActive: true
+          keys:
+            - field: ownerUsername
+              direction: 1
+            - field: normalizedName
+              direction: 1
+        - collection: workflows
+          name: idx_workflow_owner_active_created_esr
+          unique: false
+          keys:
+            - field: ownerUsername
+              direction: 1
+            - field: isActive
+              direction: 1
+            - field: createdAt
+              direction: -1
+        - collection: workflows
+          name: idx_workflow_owner_active_window_esr
+          unique: false
+          keys:
+            - field: ownerUsername
+              direction: 1
+            - field: isActive
+              direction: 1
+            - field: startTime
+              direction: 1
+            - field: endTime
+              direction: 1

@@ -1,0 +1,38 @@
+meta {
+  name: 02 - Create Episode Workflow Duplicate Conflict (409)
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/v1/episodes
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{jwtToken}}
+}
+
+body:json {
+  {
+    "episodeId": "{{workflowEpisodeId}}",
+    "seriesId": "{{workflowSeriesId}}",
+    "title": "Duplicate Pilot",
+    "seasonNumber": 1,
+    "episodeNumber": 1
+  }
+}
+
+assert {
+  res.status: eq 409
+  res.body.errorCode: eq E0006
+}
+
+tests {
+  const path = require('path');
+  const config = require(path.resolve(bru.cwd(), 'configuration.js'));
+  test("rejects duplicate episodeId with 409 E0006", function() {
+    config.assertErrorResponse(expect, res, 409, 'E0006');
+  });
+}

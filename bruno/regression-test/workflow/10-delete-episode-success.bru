@@ -1,0 +1,25 @@
+meta {
+  name: 10 - Delete Episode Workflow Success (204)
+  type: http
+  seq: 10
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/episodes/{{workflowEpisodeId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{jwtToken}}
+}
+
+assert {
+  res.status: eq 204
+}
+
+tests {
+  test("deletes owned episode workflow with 204 No Content", function() {
+    expect(res.getStatus()).to.equal(204);
+  });
+}

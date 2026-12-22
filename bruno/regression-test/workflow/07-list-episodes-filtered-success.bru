@@ -1,0 +1,33 @@
+meta {
+  name: 07 - List Filtered Episode Workflows (200)
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{baseUrl}}/api/v1/episodes?seriesId={{workflowSeriesId}}&state=SCHEDULED&page=0&size=20
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{jwtToken}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.totalElements: eq 1
+}
+
+tests {
+  const path = require('path');
+  const config = require(path.resolve(bru.cwd(), 'configuration.js'));
+  test("returns filtered page containing the scheduled episode", function() {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body.totalElements).to.equal(1);
+    expect(body.items).to.be.an('array').with.lengthOf(1);
+    expect(body.items[0].episodeId).to.equal(config.getShared(bru, 'workflowEpisodeId'));
+    expect(body.items[0].state).to.equal('SCHEDULED');
+  });
+}

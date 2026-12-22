@@ -1,0 +1,24 @@
+meta {
+  name: 09 - Get Episode Workflow Unauthenticated (401)
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{baseUrl}}/api/v1/episodes/{{workflowEpisodeId}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 401
+  res.body.errorCode: eq E0013
+}
+
+tests {
+  const path = require('path');
+  const config = require(path.resolve(bru.cwd(), 'configuration.js'));
+  test("rejects unauthenticated request with 401 E0013", function() {
+    config.assertErrorResponse(expect, res, 401, 'E0013');
+  });
+}

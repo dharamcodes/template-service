@@ -70,6 +70,12 @@ app:
       password: ${DEFAULT_ADMIN_PASSWORD:}
       email: ${DEFAULT_ADMIN_EMAIL:}
       sync-password: ${DEFAULT_ADMIN_SYNC_PASSWORD:false}
+  workflow:
+    observer:
+      enabled: ${WORKFLOW_OBSERVER_ENABLED:true}
+      poll-interval-millis: ${WORKFLOW_OBSERVER_POLL_INTERVAL_MILLIS:250}
+      batch-size: ${WORKFLOW_OBSERVER_BATCH_SIZE:100}
+      shutdown-timeout-millis: ${WORKFLOW_OBSERVER_SHUTDOWN_TIMEOUT_MILLIS:5000}
 
 management:
   server:

@@ -1,0 +1,53 @@
+meta {
+  name: 01 - Create Episode Workflow Success (201)
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/v1/episodes
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{jwtToken}}
+}
+
+body:json {
+  {
+    "episodeId": "{{workflowEpisodeId}}",
+    "seriesId": "{{workflowSeriesId}}",
+    "title": "Pilot Episode",
+    "seasonNumber": 1,
+    "episodeNumber": 1
+  }
+}
+
+script:pre-request {
+  const path = require('path');
+  const config = require(path.resolve(bru.cwd(), 'configuration.js'));
+  const runId = config.getShared(bru, 'runId') || Date.now().toString(36);
+  config.setShared(bru, 'workflowEpisodeId', `ep_${runId}`);
+  config.setShared(bru, 'workflowSeriesId', `ser_${runId}`);
+}
+
+assert {
+  res.status: eq 201
+  res.body.state: eq CREATED
+  res.body.title: eq Pilot Episode
+}
+
+tests {
+  const path = require('path');
+  const config = require(path.resolve(bru.cwd(), 'configuration.js'));
+  test("creates episode workflow in CREATED state with initial audit history", function() {
+    expect(res.getStatus()).to.equal(201);
+    const body = res.getBody();
+    expect(body.episodeId).to.equal(config.getShared(bru, 'workflowEpisodeId'));
+    expect(body.seriesId).to.equal(config.getShared(bru, 'workflowSeriesId'));
+    expect(body.state).to.equal('CREATED');
+    expect(body.transitionHistory).to.be.an('array').with.lengthOf(1);
+    expect(body.transitionHistory[0].toState).to.equal('CREATED');
+  });
+}

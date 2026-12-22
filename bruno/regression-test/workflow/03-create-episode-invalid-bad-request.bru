@@ -1,0 +1,38 @@
+meta {
+  name: 03 - Create Episode Workflow Invalid Payload (400)
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/v1/episodes
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{jwtToken}}
+}
+
+body:json {
+  {
+    "episodeId": "ep-invalid-bva",
+    "seriesId": "{{workflowSeriesId}}",
+    "title": "Invalid Season",
+    "seasonNumber": 0,
+    "episodeNumber": 1
+  }
+}
+
+assert {
+  res.status: eq 400
+  res.body.errorCode: eq E0039
+}
+
+tests {
+  const path = require('path');
+  const config = require(path.resolve(bru.cwd(), 'configuration.js'));
+  test("rejects out-of-bounds seasonNumber=0 with 400 E0039", function() {
+    config.assertErrorResponse(expect, res, 400, 'E0039');
+  });
+}

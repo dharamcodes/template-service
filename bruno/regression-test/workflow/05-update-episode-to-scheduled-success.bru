@@ -1,0 +1,46 @@
+meta {
+  name: 05 - Update Episode Workflow to SCHEDULED (200)
+  type: http
+  seq: 5
+}
+
+put {
+  url: {{baseUrl}}/api/v1/episodes/{{workflowEpisodeId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{jwtToken}}
+}
+
+body:json {
+  {
+    "scheduledAt": "{{workflowScheduledAt}}",
+    "durationSeconds": 1800
+  }
+}
+
+script:pre-request {
+  const path = require('path');
+  const config = require(path.resolve(bru.cwd(), 'configuration.js'));
+  const futureIso = new Date(Date.now() + 3600000).toISOString();
+  config.setShared(bru, 'workflowScheduledAt', futureIso);
+}
+
+assert {
+  res.status: eq 200
+  res.body.state: eq SCHEDULED
+  res.body.durationSeconds: eq 1800
+}
+
+tests {
+  test("advances episode from WAITING to SCHEDULED with computed endsAt", function() {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body.state).to.equal('SCHEDULED');
+    expect(body.endsAt).to.be.a('string').and.not.be.empty;
+    expect(body.transitionHistory).to.be.an('array').with.lengthOf(3);
+    expect(body.transitionHistory[2].toState).to.equal('SCHEDULED');
+  });
+}

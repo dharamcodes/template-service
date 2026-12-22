@@ -36,3 +36,35 @@ app:
           keys:
             - field: expiresAt
               direction: 1
+        - collection: episode_workflows
+          name: uniq_episode_workflow_episode_id
+          unique: true
+          keys:
+            - field: episodeId
+              direction: 1
+        - collection: episode_workflows
+          name: idx_episode_workflow_series_state_sched
+          unique: false
+          keys:
+            - field: seriesId
+              direction: 1
+            - field: state
+              direction: 1
+            - field: scheduledAt
+              direction: 1
+        - collection: episode_workflows
+          name: idx_episode_workflow_state_sched
+          unique: false
+          keys:
+            - field: state
+              direction: 1
+            - field: scheduledAt
+              direction: 1
+        - collection: episode_workflows
+          name: idx_episode_workflow_state_ends
+          unique: false
+          keys:
+            - field: state
+              direction: 1
+            - field: endsAt
+              direction: 1

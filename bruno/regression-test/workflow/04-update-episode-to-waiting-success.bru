@@ -1,0 +1,38 @@
+meta {
+  name: 04 - Update Episode Workflow to WAITING (200)
+  type: http
+  seq: 4
+}
+
+put {
+  url: {{baseUrl}}/api/v1/episodes/{{workflowEpisodeId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{jwtToken}}
+}
+
+body:json {
+  {
+    "title": "Pilot Episode (Refined)"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.state: eq WAITING
+  res.body.title: eq Pilot Episode (Refined)
+}
+
+tests {
+  test("advances episode from CREATED to WAITING on metadata update", function() {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body.state).to.equal('WAITING');
+    expect(body.transitionHistory).to.be.an('array').with.lengthOf(2);
+    expect(body.transitionHistory[1].fromState).to.equal('CREATED');
+    expect(body.transitionHistory[1].toState).to.equal('WAITING');
+  });
+}

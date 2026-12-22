@@ -30,13 +30,17 @@ class MongoIndexInitializerIntegrationTest extends BaseTestSetup {
     @DisplayName("Integration: Loads all YAML index definitions and creates them across MongoDB collections")
     void shouldLoadYamlDefinitionsAndCreateIndexesOnStartup() {
         assertThat(mongoIndexProps.isEnabled()).isTrue();
-        assertThat(mongoIndexProps.getDefinitions()).hasSize(5);
+        assertThat(mongoIndexProps.getDefinitions()).hasSize(9);
 
         assertIndexExists("accounts", "uniq_account_identifier", true);
         assertIndexExists("accounts", "uniq_account_active_email", true);
         assertIndexExists("identities", "uniq_auth_username", true);
         assertIndexExists("password_reset_tokens", "uniq_reset_token_hash", true);
         assertIndexExists("password_reset_tokens", "ttl_reset_token_expires_at", false);
+        assertIndexExists("episode_workflows", "uniq_episode_workflow_episode_id", true);
+        assertIndexExists("episode_workflows", "idx_episode_workflow_series_state_sched", false);
+        assertIndexExists("episode_workflows", "idx_episode_workflow_state_sched", false);
+        assertIndexExists("episode_workflows", "idx_episode_workflow_state_ends", false);
     }
 
     @Test

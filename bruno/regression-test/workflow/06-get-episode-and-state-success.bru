@@ -1,0 +1,32 @@
+meta {
+  name: 06 - Get Current Episode Workflow State (200)
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/api/v1/episodes/{{workflowEpisodeId}}/state
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{jwtToken}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.state: eq SCHEDULED
+}
+
+tests {
+  const path = require('path');
+  const config = require(path.resolve(bru.cwd(), 'configuration.js'));
+  test("returns lightweight current workflow state with serverTime", function() {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body.episodeId).to.equal(config.getShared(bru, 'workflowEpisodeId'));
+    expect(body.state).to.equal('SCHEDULED');
+    expect(body.serverTime).to.be.a('string').and.not.be.empty;
+  });
+}

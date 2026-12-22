@@ -21,6 +21,12 @@ app:
       enabled: true
       max-requests: 1000
       window-seconds: 60
+  workflow:
+    observer:
+      enabled: false
+      poll-interval-millis: 100
+      batch-size: 100
+      shutdown-timeout-millis: 2000
 
 springdoc:
   swagger-ui:

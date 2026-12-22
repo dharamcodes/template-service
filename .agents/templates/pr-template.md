@@ -15,4 +15,4 @@
 | Bruno Regression (env clean) | `[PASS]` |
 
 ## Approval Chain (`G0–G6`)
-- [x] `G0` Snapshot/Tier · `G1` HLD/ADR · `G2` LLD/Ledger/Plan · `G3.1..N` Slices · `G4/G5` Loki+Odin `LGTM` + Human CL · `G6` Branch/Commits
+- [x] `G0` Snapshot/Tier · `G1` HLD/ADR · `G2` LLD/Ledger/Plan · `G3.1..N` Slices · `G4/G5` Loki+Odin `LGTM` + Borr CL · `G6` Branch/Commits

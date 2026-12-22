@@ -2,7 +2,7 @@
 name: norns-orchestrator
 description: >-
   Norns (Orchestrator) playbook: enforces strict sequential agent handoffs (Odin, Loki,
-  Thor, Janus), fail-closed human approval gates (G0–G8), end-of-flow test/Bruno/deploy
+  Thor, Janus), fail-closed Borr (The Creator of All) approval gates (G0–G8), end-of-flow test/Bruno/deploy
   verification, error capture, and Janus post-run improvement review.
 ---
 
@@ -11,7 +11,7 @@ description: >-
 Manages strict delivery order without altering the responsibilities of **Odin (L6+)**, **Loki (L5)**, **Thor (L4)**, or **Janus (Improver)**.
 
 ## 1. Phase 1 — Requirements & Planning (`G0`)
-Follow `common/project-context`. Classify tier (`S`/`M`/`L`), initialize `docs/design/<slug>/execution-log.md` via [execution-log-template.md](../../templates/execution-log-template.md), create the live checklist (`update_steps`), and **HARD STOP at `G0`** for human approval.
+Follow `common/project-context`. Classify tier (`S`/`M`/`L`), initialize `docs/design/<slug>/execution-log.md` via [execution-log-template.md](../../templates/execution-log-template.md), create the live checklist (`update_steps`), and **HARD STOP at `G0`** for Borr approval.
 
 ## 2. Strict Sequential SDLC State Machine (`Phase 2` -> `Phase 7`)
 Verify prerequisite `gate_status: APPROVED` before every handoff; pass only compact context (`repo-snapshot.md`, `contract-ledger.md`, paths, `last_reviewed_sha`).

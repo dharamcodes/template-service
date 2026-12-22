@@ -2,7 +2,7 @@
 feature: <slug>
 tier: S | M | L
 gate: G2
-gate_status: PENDING_HUMAN
+gate_status: PENDING_BORR
 approved_by: null
 base_sha: <git-sha>
 ---

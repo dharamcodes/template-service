@@ -1,7 +1,7 @@
 ---
 feature: <slug>
 gate: G8
-gate_status: PENDING_HUMAN
+gate_status: PENDING_BORR
 approved_by: null
 approved_items: []
 source_log: docs/design/<slug>/execution-log.md
@@ -27,5 +27,5 @@ source_log: docs/design/<slug>/execution-log.md
   ```
 - **Expected Impact**: `[prevents recurrence / saves tokens / tightens gate]`
 
-## 3. Gate `G8` Human Sign-Off
+## 3. Gate `G8` Borr (The Creator of All) Sign-Off
 - [ ] `gate_status: APPROVED` — Accepted items: `[ALL | IMP-1, ... | DECLINED]` — Reviewer notes: `[...]`

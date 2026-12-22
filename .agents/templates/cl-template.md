@@ -2,7 +2,7 @@
 feature: <slug>
 tier: S | M | L
 gate: G5
-gate_status: PENDING_HUMAN
+gate_status: PENDING_BORR
 approved_by: null
 base_sha: <git-sha>
 last_reviewed_sha: <git-sha>
@@ -10,7 +10,7 @@ last_reviewed_sha: <git-sha>
 # Changelist (CL): [Feature / Change Title]
 
 - **Author**: Thor (L4) | **Trace**: `G0 ✅ | G1 ✅ | G2 ✅ | G3.1..N ✅`
-- **Reviews**: Loki (L5): `[PENDING|LGTM]` | Odin (L6+): `[PENDING|LGTM]` | **G5 Human**: `[PENDING|APPROVED]`
+- **Reviews**: Loki (L5): `[PENDING|LGTM]` | Odin (L6+): `[PENDING|LGTM]` | **G5 Borr**: `[PENDING|APPROVED]`
 
 ## 1. Summary & File Map
 - **What & Why**: `[<= 3 lines]`

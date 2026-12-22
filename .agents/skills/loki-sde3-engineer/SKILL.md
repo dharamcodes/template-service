@@ -9,7 +9,7 @@ description: >-
 
 ## Stage 2 — LLD, Contract Ledger & Slice Plan (`G1` approved -> Stop at `G2`)
 1. Confirm `hld.md` has `gate_status: APPROVED` (`G1`) *(Tier `S`: start from `G0` with a 15-line mini-spec)*. Follow `common/project-context` + `common/engineering-standards`.
-2. Author under `docs/design/<slug>/` (`gate_status: PENDING_HUMAN`):
+2. Author under `docs/design/<slug>/` (`gate_status: PENDING_BORR`):
    - `lld.md` ([lld-template.md](../../templates/lld-template.md)): SOLID modules, immutable `record` DTOs, versioned `/api/v1/...` (`<= 2` nesting, paging `1..100`), verbatim error mapping, ESR indexes, idempotency (`409`), bounded caches, observability, Mermaid flows (no raw HTML).
    - `contract-ledger.md` ([contract-ledger-template.md](../../templates/contract-ledger-template.md)): `<= 120`-line handoff ledger + `REQ-ID -> Slice -> Test -> Bruno -> File` matrix.
    - `development-plan.md` ([dev-plan-template.md](../../templates/dev-plan-template.md)): ordered vertical slices `Feature 1..N` with exact file allowlists, `>= 95%` JUnit/BVA/BOLA/concurrency tests, Bruno scenarios, and verify commands.

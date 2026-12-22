@@ -2,7 +2,7 @@
 feature: <slug>
 adr: NNN
 gate: G1
-gate_status: PENDING_HUMAN
+gate_status: PENDING_BORR
 approved_by: null
 ---
 # ADR-[NNN]: [Short Imperative Decision Title]

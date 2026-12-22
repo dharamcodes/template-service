@@ -1,8 +1,8 @@
 # Plug-and-Play Multi-Agent SDLC Framework (`.agents/`)
 
-Drop-in, project-agnostic engineering governance orchestrated sequentially by **Norns (Orchestrator)** across **Odin (Staff L6+)**, **Loki (SDE3 L5)**, **Thor (Dev L4)**, and **Janus (Agent Improver)** — optimized for **minimum token usage**, **high implementation accuracy**, and **fail-closed Human-in-the-Loop gates (`G0–G8`)**.
+Drop-in, project-agnostic engineering governance orchestrated sequentially by **Norns (Orchestrator)** across **Odin (Staff L6+)**, **Loki (SDE3 L5)**, **Thor (Dev L4)**, and **Janus (Agent Improver)** — optimized for **minimum token usage**, **high implementation accuracy**, and **fail-closed Borr (The Creator of All) approval gates (`G0–G8`)**.
 
-*(Human-facing guide — not auto-loaded into agent turns. Project name, stack, test commands, and packages are discovered dynamically at Step 0; nothing is hardcoded to any repository.)*
+*(Borr-facing guide — not auto-loaded into agent turns. Project name, stack, test commands, and packages are discovered dynamically at Step 0; nothing is hardcoded to any repository.)*
 
 ---
 
@@ -10,7 +10,7 @@ Drop-in, project-agnostic engineering governance orchestrated sequentially by **
 
 ```text
 .agents/
-├── README.md                              # This guide (human-facing, not auto-loaded)
+├── README.md                              # This guide (Borr-facing, not auto-loaded)
 ├── skills.json                            # Registers .agents/skills/common for discovery
 ├── scripts/
 │   ├── verify-gates.sh                    # Deterministic checks (--quick|--slice|--full|--release|--init-snapshot)

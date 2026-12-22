@@ -2,7 +2,7 @@
   <configuration default="false" name="Application" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot">
     <option name="FRAME_DEACTIVATION_UPDATE_POLICY" value="UpdateClassesAndResources" />
     <module name="template-service.main" />
-    <option name="SPRING_BOOT_MAIN_CLASS" value="com.example.app.TemplateServiceApplication" />
+    <option name="SPRING_BOOT_MAIN_CLASS" value="com.example.app.Application" />
     <method v="2">
       <option name="Make" enabled="true" />
     </method>

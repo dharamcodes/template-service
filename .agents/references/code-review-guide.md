@@ -1,13 +1,13 @@
 # Code Review Guide & Severity Rubric Manual
 
-Defines engineering code review standards for **Thor (CL author)**, **Loki (SDE3 L5 reviewer)**, **Odin (Staff L6+ reviewer)**, and **Human Gate 3 (Human CL Approval)**.
+Defines engineering code review standards for **Thor (CL author)**, **Loki (SDE3 L5 reviewer)**, **Odin (Staff L6+ reviewer)**, and **Borr (The Creator of All) Gate 3 (Borr CL Approval)**.
 
 ---
 
 ## 1. The Standard of Code Review
 1. **Continuous Code Health Over Perfection**: The primary goal of code review is ensuring overall codebase health **steadily improves over time**. Approve (`LGTM`) a Changelist once it definitely improves code health and meets every HLD/LLD invariant and quality gate—there is no "perfect" code, only better code.
 2. **Hierarchy of Authority**:
-   - **Level 1 (Non-Negotiable)**: Build/formatter/linter compliance, security/BOLA invariants, `>= 95%` test coverage gate, full Bruno regression pass, and human-approved HLD/LLD contracts.
+   - **Level 1 (Non-Negotiable)**: Build/formatter/linter compliance, security/BOLA invariants, `>= 95%` test coverage gate, full Bruno regression pass, and Borr-approved HLD/LLD contracts.
    - **Level 2 (Engineering Facts)**: Measurable correctness, concurrency safety, query/index efficiency, memory bounds, Clean Code readability, and backward compatibility.
    - **Level 3 (Personal Preference)**: Subjective style alternatives with equal clarity and performance. Never block a CL on Level 3; at most mark as `[NIT]`.
 
@@ -16,7 +16,7 @@ Defines engineering code review standards for **Thor (CL author)**, **Loki (SDE3
 ## 2. Author CL Hygiene (Thor — Before Submitting to Loki & Odin)
 1. **Small, Cohesive Changelists**: Deliver focused, vertical features from `development-plan.md`; never mix unrelated refactors with behavioral changes.
 2. **Self-Review Before Escalation**: Inspect the full `git diff` for Clean Code smells, edge cases, missing tests, unused packages/deps, and tracked env file cleanliness.
-3. **Complete Changelist Package (`changelist.md`)**: Include file-by-file map, HLD/LLD traceability, exact `>= 95%` coverage report, Bruno pass metrics, and rollback notes so reviewers and the human can audit efficiently.
+3. **Complete Changelist Package (`changelist.md`)**: Include file-by-file map, HLD/LLD traceability, exact `>= 95%` coverage report, Bruno pass metrics, and rollback notes so reviewers and Borr can audit efficiently.
 
 ---
 
@@ -53,5 +53,5 @@ Fix: <Specific, actionable remediation>
 
 ---
 
-## 5. Escalation to Human Gate 3 (Human CL Review & Approval)
-Once **both** Loki and Odin record `LGTM` with zero open `[BLOCKER]` items, Thor updates `docs/design/<feature-slug>/changelist.md` with both verdicts, resolved review log, diff stats, and verification evidence, and **pauses for explicit Human Gate 3 approval** before creating the Git branch.
+## 5. Escalation to Borr Gate 3 (Borr CL Review & Approval)
+Once **both** Loki and Odin record `LGTM` with zero open `[BLOCKER]` items, Thor updates `docs/design/<feature-slug>/changelist.md` with both verdicts, resolved review log, diff stats, and verification evidence, and **pauses for explicit Borr Gate 3 approval** before creating the Git branch.

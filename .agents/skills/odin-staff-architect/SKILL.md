@@ -11,7 +11,7 @@ description: >-
 1. Confirm `G0` approval and follow `common/project-context` + `common/engineering-standards`.
 2. **Principal Framing**: Working Backwards (outcome -> minimal design), explicit **Non-Goals (YAGNI)**, **One-Way Door** (deep ADR + expand-contract) vs **Two-Way Door** (concise rationale).
 3. **Capacity, Resilience & PRR**: Avg/peak QPS, 12–24 mo storage + index RAM, `P95`/`P99` latency budget, SLIs/SLOs/4 Golden Signals, dependency FMEA (blast radius, timeout/retry/circuit-breaker, recovery SOP), expand-contract migrations, probes + graceful shutdown + rollback. *(Concise bounds for Tier `M`; full math for Tier `L`.)*
-4. Author under `docs/design/<slug>/` (`gate_status: PENDING_HUMAN`): `hld.md` ([hld-template.md](../../templates/hld-template.md)) + `adr-NNN-*.md` ([adr-template.md](../../templates/adr-template.md)) only for real architectural choices. Quote Mermaid labels with special chars; no raw HTML.
+4. Author under `docs/design/<slug>/` (`gate_status: PENDING_BORR`): `hld.md` ([hld-template.md](../../templates/hld-template.md)) + `adr-NNN-*.md` ([adr-template.md](../../templates/adr-template.md)) only for real architectural choices. Quote Mermaid labels with special chars; no raw HTML.
 5. Run `.agents/scripts/verify-gates.sh --quick --design-dir docs/design/<slug>`.
 6. **HARD STOP — `G1`**: Zero LLD or code written. Emit Gate Decision Card and wait for `gate_status: APPROVED`.
 

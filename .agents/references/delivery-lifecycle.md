@@ -1,37 +1,37 @@
 # SDLC Every-Step HITL Delivery Lifecycle (`G0–G8`)
 
-Deterministic 8-phase **SDLC** workflow orchestrated sequentially by **Norns (Orchestrator)** across **Odin (Staff L6+)**, **Loki (SDE3 L5)**, **Thor (Dev L4)**, **Janus (Agent Improver)**, and the **Human** with **fail-closed Human-in-the-Loop gates on every phase (`G0–G8`)**. *(Human-facing reference — not auto-loaded into every turn.)*
+Deterministic 8-phase **SDLC** workflow orchestrated sequentially by **Norns (Orchestrator)** across **Odin (Staff L6+)**, **Loki (SDE3 L5)**, **Thor (Dev L4)**, **Janus (Agent Improver)**, and **Borr (The Creator of All)** with **fail-closed Borr approval gates on every phase (`G0–G8`)**. *(Borr-facing reference — not auto-loaded into every turn.)*
 
 ```mermaid
 flowchart TD
     Req["User Requirement"] --> P1["Phase 1: Requirements & Planning\nNorns: Snapshot + Tier + Execution Log"]
-    P1 --> G0{"G0 (Human)\nScope & Tier"}
+    P1 --> G0{"G0 (Borr)\nScope & Tier"}
     G0 -- "Approve (M/L)" --> P2["Phase 2: System Architecture (HLD)\nOdin: hld.md + ADRs (0 code)"]
     G0 -- "Approve (Tier S)" --> P3
-    P2 --> G1{"G1 (Human)\nHLD / ADRs"}
+    P2 --> G1{"G1 (Borr)\nHLD / ADRs"}
     G1 -- "Approve" --> P3["Phase 3: Detailed Design (LLD)\nLoki: lld.md + Ledger + Dev Plan (0 code)"]
-    P3 --> G2{"G2 (Human)\nLLD & Slices"}
+    P3 --> G2{"G2 (Borr)\nLLD & Slices"}
     G2 -- "Approve" --> P4["Phase 4: Implementation & Slice Tests\nThor: Feature N + verify-gates --slice"]
-    P4 --> G3{"G3.N (Human)\nSlice Sign-Off"}
+    P4 --> G3{"G3.N (Borr)\nSlice Sign-Off"}
     G3 -- "More slices" --> P4
     G3 -- "All slices done" --> P5["Phase 5: Code Review & QA\nLoki (Pass 1) -> Odin (Pass 2) Delta Review"]
-    P5 --> G4{"G4 (Human)\nBlockers / Waivers"}
+    P5 --> G4{"G4 (Borr)\nBlockers / Waivers"}
     G4 -- "Fix (<=1 auto)" --> P4
     G4 -- "Both LGTM" --> P6["Phase 6: E2E Verification & Local Deploy\nThor: run-e2e-flow.sh + changelist.md"]
-    P6 --> G5{"G5 (Human)\nFinal CL & Proof"}
+    P6 --> G5{"G5 (Borr)\nFinal CL & Proof"}
     G5 -- "Approve" --> P7a["Phase 7a: Release Prep (Local Git)\nThor: Branch + Exact Staged Files"]
-    P7a --> G6{"G6 (Human)\nBranch & Commits"}
+    P7a --> G6{"G6 (Borr)\nBranch & Commits"}
     G6 -- "Approve" --> P7b["Phase 7b: Commit & PR Draft\nThor: Local Commit + PR Body"]
-    P7b --> G7{"G7 (Human)\ngit push / PR"}
+    P7b --> G7{"G7 (Borr)\ngit push / PR"}
     G7 -- "Errors in execution-log.md" --> P8["Phase 8: Retrospective & Improvement\nJanus: agent-improvement-plan.md (0 edits)"]
     G7 -- "Clean run (0 errors)" --> Done["Done"]
     Err["Abort / Escalation\nwith Logged Errors"] -. "Norns triggers" .-> P8
-    P8 --> G8{"G8 (Human)\nAccept IMP-N?"}
+    P8 --> G8{"G8 (Borr)\nAccept IMP-N?"}
     G8 -- "Approve" --> P8b["Janus Applies Approved IMPs\n+ verify-gates --quick"] --> Done
     G8 -- "Decline" --> Done
 ```
 
-> **Norns Cross-Cutting Spine**: Enforces `gate_status: APPROVED` before every phase transition (`G0 -> G8`), presents every Gate Decision Card to the Human, logs all tool/test failures, `[BLOCKER]`s, and gate revisions into `docs/design/<slug>/execution-log.md` across Phases 1–7, and decides whether to invoke **Janus** in Phase 8.
+> **Norns Cross-Cutting Spine**: Enforces `gate_status: APPROVED` before every phase transition (`G0 -> G8`), presents every Gate Decision Card to **Borr (The Creator of All)**, logs all tool/test failures, `[BLOCKER]`s, and gate revisions into `docs/design/<slug>/execution-log.md` across Phases 1–7, and decides whether to invoke **Janus** in Phase 8.
 
 ## Role & Responsibility Matrix
 | Agent / Role | Owned SDLC Phases | Write Scope | Hard Boundary |
@@ -41,7 +41,7 @@ flowchart TD
 | **Loki** (SDE3 L5) | Phase 3 LLD & Plan (`G2`), Phase 5 Pass 1 Review (`G4`) | `docs/design/<slug>/` only | Zero production/test code; refuses Stage 2 without `G1` |
 | **Thor** (Dev L4) | Phase 4 Slices (`G3.N`), Phase 6 E2E/CL (`G5`), Phase 7 Git (`G6`/`G7`) | Active `Feature N` files + `changelist.md` | One slice per cycle; never commits before `G6` or pushes before `G7` |
 | **Janus** (Improver) | Phase 8 Retrospective & Improvement (`G8`) | `agent-improvement-plan.md` *(Phase 1)*; accepted `.agents/` files *(Phase 2)* | Zero unapproved edits; preserves Odin/Loki/Thor/Norns roles |
-| **Human** (HITL) | Final authority on every gate (`G0–G8`) | Approvals (`APPROVED` / `REVISE` / `DECLINED`) | Fail-closed: workflow halts until explicit human sign-off |
+| **Borr** (The Creator of All) | Final authority on every gate (`G0–G8`) | Approvals (`APPROVED` / `REVISE` / `DECLINED`) | Fail-closed: workflow halts until explicit Borr sign-off |
 
 ## Tier Fast-Track Matrix
 | Tier | Scope | SDLC Phases Executed | Gates Hit |
@@ -54,7 +54,7 @@ flowchart TD
 ```markdown
 ### 🛑 GATE [N] — [SDLC Phase / Slice]
 - **Artifact**: `[clickable link(s)]`
-- **Status**: `gate_status: PENDING_HUMAN` | **Tier**: `[S|M|L]`
+- **Status**: `gate_status: PENDING_BORR` | **Tier**: `[S|M|L]`
 - **Summary (<= 3 bullets)**: `[delta / decisions]`
 - **Verification**: `verify-gates / run-e2e-flow compact 1-line summary`
 - **Risks / Deviations / Open Items**: `[None | item]`

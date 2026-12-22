@@ -6,9 +6,9 @@ import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 
 @SpringBootApplication
 @ConfigurationPropertiesScan
-public class TemplateServiceApplication {
+public class Application {
 
     public static void main(String[] args) {
-        SpringApplication.run(TemplateServiceApplication.class, args);
+        SpringApplication.run(Application.class, args);
     }
 }

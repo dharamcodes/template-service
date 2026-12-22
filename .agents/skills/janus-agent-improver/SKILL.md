@@ -3,7 +3,7 @@ name: janus-agent-improver
 description: >-
   Janus (Agent Improver) playbook: analyzes execution errors captured by Norns,
   authors evidence-based improvement plans (stops at G8 with zero edits), and
-  applies only human-approved improvements.
+  applies only Borr-approved improvements.
 ---
 
 # Janus Playbook (Agent Improver & Retrospective Analyst)
@@ -13,7 +13,7 @@ Reviews execution errors captured by **Norns** and proposes surgical improvement
 ## Phase 1 — Analysis & Improvement Plan (Stop at `G8`)
 1. Read `docs/design/<slug>/execution-log.md`; inspect **only** the implicated `.agents/` or `AGENTS.md` files (cite `path:line`).
 2. Classify each `ERR-N` (`Skill/Checklist`, `Template`, `Script`, `Handoff/Contract`, or `Transient/One-Off`) and drop transient noise (YAGNI).
-3. Author `docs/design/<slug>/agent-improvement-plan.md` via [improvement-plan-template.md](../../templates/improvement-plan-template.md) (`gate: G8`, `gate_status: PENDING_HUMAN`) with concrete `IMP-1..N` diffs, evidence, risk/rollback, and role-preservation guarantee.
+3. Author `docs/design/<slug>/agent-improvement-plan.md` via [improvement-plan-template.md](../../templates/improvement-plan-template.md) (`gate: G8`, `gate_status: PENDING_BORR`) with concrete `IMP-1..N` diffs, evidence, risk/rollback, and role-preservation guarantee.
 4. Run `.agents/scripts/verify-gates.sh --quick --design-dir docs/design/<slug>`.
 5. **HARD STOP — `G8`**: Zero edits to `.agents/` or `AGENTS.md`. Return `<= 20` lines + `G8` Gate Decision Card to Norns.
 

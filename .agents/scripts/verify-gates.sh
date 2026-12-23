@@ -8,6 +8,9 @@ set -euo pipefail
 MODE="quick"
 DESIGN_DIR=""
 DIFF_BASE="HEAD"
+SKIP_COVERAGE=false
+SKIP_BRUNO=false
+SKIP_DEPLOY=false
 REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 CACHE_DIR="${REPO_ROOT}/.agents/cache"
 SNAPSHOT_FILE="${CACHE_DIR}/repo-snapshot.md"
@@ -15,7 +18,7 @@ GATES_ENV="${REPO_ROOT}/.agents/project-gates.env"
 
 usage() {
     cat <<'EOF'
-Usage: verify-gates.sh [--quick | --slice | --full | --release | --init-snapshot] [--design-dir DIR] [--base REF]
+Usage: verify-gates.sh [--quick | --slice | --full | --release | --init-snapshot] [--design-dir DIR] [--base REF] [--skip-coverage] [--skip-bruno] [--skip-deploy]
   --quick         Read-only hygiene, snapshot, JSON/dup-key, 3-way parity, diff-lint, agent config & gate YAML checks (default)
   --slice         --quick + stack formatter/test check (parses existing/new coverage XML)
   --full          --slice + full coverage gate (+ Bruno CI regression if configured)
@@ -23,6 +26,9 @@ Usage: verify-gates.sh [--quick | --slice | --full | --release | --init-snapshot
   --init-snapshot Generate/refresh gitignored .agents/cache/repo-snapshot.md (<= 60 lines)
   --design-dir    Validate gate_status YAML frontmatter & Mermaid HTML safety in DIR
   --base          Git ref for diff-based security/hygiene scan (default: HEAD)
+  --skip-coverage Skip coverage gate (when deselected by Borr at G0)
+  --skip-bruno    Skip Bruno regression checks (when deselected by Borr at G0)
+  --skip-deploy   Skip local full-stack deploy in --release mode (when deselected by Borr at G0)
 EOF
 }
 
@@ -35,6 +41,9 @@ while [[ $# -gt 0 ]]; do
         --init-snapshot) MODE="init-snapshot"; shift ;;
         --design-dir) DESIGN_DIR="${2:-}"; shift 2 ;;
         --base) DIFF_BASE="${2:-HEAD}"; shift 2 ;;
+        --skip-coverage) SKIP_COVERAGE=true; shift ;;
+        --skip-bruno) SKIP_BRUNO=true; shift ;;
+        --skip-deploy) SKIP_DEPLOY=true; shift ;;
         -h|--help) usage; exit 0 ;;
         *) echo "ERROR: unknown argument: $1" >&2; usage >&2; exit 2 ;;
     esac
@@ -445,6 +454,9 @@ PY
 if [[ "${MODE}" == "release" ]]; then
     E2E_ARGS=(--base "${DIFF_BASE}")
     [[ -n "${DESIGN_DIR}" ]] && E2E_ARGS+=(--design-dir "${DESIGN_DIR}")
+    [[ "${SKIP_COVERAGE}" == "true" ]] && E2E_ARGS+=(--skip-coverage)
+    [[ "${SKIP_BRUNO}" == "true" ]] && E2E_ARGS+=(--skip-bruno)
+    [[ "${SKIP_DEPLOY}" == "true" ]] && E2E_ARGS+=(--skip-deploy)
     exec "${REPO_ROOT}/.agents/scripts/run-e2e-flow.sh" "${E2E_ARGS[@]}"
 fi
 
@@ -508,8 +520,16 @@ if [[ "${MODE}" == "slice" || "${MODE}" == "full" ]]; then
     run_step "Format" "${FMT_CMD}"
     run_step "Test" "${TEST_CMD}"
     if [[ "${MODE}" == "full" ]]; then
-        run_step "Coverage" "${COV_CMD}"
-        run_step "Bruno" "${BRUNO_CMD}"
+        if [[ "${SKIP_COVERAGE}" == "true" ]]; then
+            printf '[SKIP] %-12s | --skip-coverage set\n' "Coverage"
+        else
+            run_step "Coverage" "${COV_CMD}"
+        fi
+        if [[ "${SKIP_BRUNO}" == "true" ]]; then
+            printf '[SKIP] %-12s | --skip-bruno set\n' "Bruno"
+        else
+            run_step "Bruno" "${BRUNO_CMD}"
+        fi
     fi
 fi
 

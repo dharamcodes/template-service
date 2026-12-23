@@ -4,10 +4,10 @@ Deterministic 8-phase **SDLC** workflow orchestrated sequentially by **Norns (Or
 
 ```mermaid
 flowchart TD
-    Req["User Requirement"] --> P1["Phase 1: Requirements & Planning\nNorns: Snapshot + Tier + Execution Log"]
-    P1 --> G0{"G0 (Borr)\nScope & Tier"}
-    G0 -- "Approve (M/L)" --> P2["Phase 2: System Architecture (HLD)\nOdin: hld.md + ADRs (0 code)"]
-    G0 -- "Approve (Tier S)" --> P3
+    Req["User Requirement"] --> P1["Phase 1: Requirements, Planning & Flow Selection\nNorns: Snapshot + Tier + Default Flow Checklist"]
+    P1 --> G0{"G0 (Borr)\nApprove Scope & Selected Flow"}
+    G0 -- "hld selected" --> P2["Phase 2: System Architecture (HLD)\nOdin: hld.md + ADRs (0 code)"]
+    G0 -- "hld skipped" --> P3
     P2 --> G1{"G1 (Borr)\nHLD / ADRs"}
     G1 -- "Approve" --> P3["Phase 3: Detailed Design (LLD)\nLoki: lld.md + Ledger + Dev Plan (0 code)"]
     P3 --> G2{"G2 (Borr)\nLLD & Slices"}
@@ -31,7 +31,7 @@ flowchart TD
     G8 -- "Decline" --> Done
 ```
 
-> **Norns Cross-Cutting Spine**: Enforces `gate_status: APPROVED` before every phase transition (`G0 -> G8`), presents every Gate Decision Card to **Borr (The Creator of All)**, logs all tool/test failures, `[BLOCKER]`s, and gate revisions into `docs/design/<slug>/execution-log.md` across Phases 1–7, and decides whether to invoke **Janus** in Phase 8.
+> **Norns Cross-Cutting Spine**: At **`G0`**, Norns first lists all default flow steps (`hld`, `lld`, `coding`, `code-review`, `coverage`, `bruno`, `local-deploy`, `git-commit-pr`, `retrospective`) and opens an interactive `ask_question` multi-select form for **Borr (The Creator of All)** to pick which steps to incorporate. Deselected steps are recorded in `execution-log.md` (`skipped_flow`) and bypassed cleanly; every selected step remains fail-closed (`gate_status: APPROVED`) and collects Borr's decision via an interactive `ask_question` form (never asking Borr to type approvals in chat). Norns also logs all tool/test failures, `[BLOCKER]`s, and gate revisions into `execution-log.md` and invokes **Janus** in Phase 8 when `retrospective` is selected and errors exist.
 
 ## Role & Responsibility Matrix
 | Agent / Role | Owned SDLC Phases | Write Scope | Hard Boundary |
@@ -50,7 +50,8 @@ flowchart TD
 | **M** | 1 endpoint/slice; additive schema/index/DTO | Phases 1, 2 *(lean HLD)*, 3, 4, 5 *(dual review)*, 6, 7 *(+ 8 if errors)* | `G0–G7` *(+ `G8`)* |
 | **L** | New domain, breaking change, auth/One-Way Door | All Phases 1–7 *(full HLD/ADRs/STRIDE/FMEA/PRR)* *(+ 8 if errors)* | `G0–G7` *(+ `G8`)* |
 
-## Standard 12-Line Gate Decision Card
+## Standard 12-Line Gate Decision Card + Interactive Form (`ask_question`)
+Every selected gate (`G0–G8`) displays this card AND immediately invokes **`ask_question`** with selectable options (never asking Borr to type approvals in chat):
 ```markdown
 ### 🛑 GATE [N] — [SDLC Phase / Slice]
 - **Artifact**: `[clickable link(s)]`
@@ -58,13 +59,14 @@ flowchart TD
 - **Summary (<= 3 bullets)**: `[delta / decisions]`
 - **Verification**: `verify-gates / run-e2e-flow compact 1-line summary`
 - **Risks / Deviations / Open Items**: `[None | item]`
-- **Options**: `Approve & continue` | `Revise (specify)` | `Pause / Abort`
+- **Form (`ask_question`)**: `(Recommended) Approve & continue` | `Revise (specify changes)` | `Pause / Abort`
 ```
+*(At `G0`, the form also includes a multi-select question for the 9 default flow steps; at `G8`, options are `(Recommended) Accept all IMPs` | `Accept selected IMP-IDs` | `Revise plan` | `Decline & close`.)*
 
 ## SDLC Gate Contracts
 | Gate | SDLC Phase | Entry Precondition | Outputs & Verification | Token Optimization |
 | :-: | :--- | :--- | :--- | :--- |
-| **G0** | 1. Requirements & Planning | User request | `repo-snapshot.md`, `execution-log.md`, tier, Goals/Non-Goals, questions | Cached once via `manifest_hash` |
+| **G0** | 1. Requirements, Planning & Flow Selection | User request | `repo-snapshot.md`, `execution-log.md`, tier, **Borr-selected flow steps**, Goals/Non-Goals, questions | Cached once via `manifest_hash`; skips unselected steps |
 | **G1** | 2. System Architecture (HLD) | `G0` approved *(Tier M/L)* | `hld.md`, `adr-*.md` + `verify-gates.sh --quick` | Skipped for Tier `S` |
 | **G2** | 3. Detailed Design (LLD) | `G1` approved *(or `G0` Tier S)* | `lld.md`, `contract-ledger.md`, `development-plan.md` + `--quick` | Ledger caps handoffs `<= 120` lines |
 | **G3.N** | 4. Implementation & Slice Tests | `G2` + `G3.(N-1)` approved | Single slice code/tests/spec/Bruno + `verify-gates.sh --slice` | Catches drift after 1 slice; `<= 25` lines |

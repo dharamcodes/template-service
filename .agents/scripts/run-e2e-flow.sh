@@ -10,6 +10,8 @@ CACHE_DIR="${REPO_ROOT}/.agents/cache"
 GATES_ENV="${REPO_ROOT}/.agents/project-gates.env"
 DESIGN_DIR=""
 DIFF_BASE="HEAD"
+SKIP_COVERAGE=false
+SKIP_BRUNO=false
 SKIP_DEPLOY=false
 KEEP_ALIVE=false
 DEPLOYED=false
@@ -17,9 +19,11 @@ FAILS=0
 
 usage() {
     cat <<'EOF'
-Usage: run-e2e-flow.sh [--design-dir DIR] [--base REF] [--skip-deploy] [--keep-alive]
+Usage: run-e2e-flow.sh [--design-dir DIR] [--base REF] [--skip-coverage] [--skip-bruno] [--skip-deploy] [--keep-alive]
   --design-dir DIR   Validate design doc gate_status & Mermaid safety in DIR
   --base REF         Git ref for diff-lint (default: HEAD)
+  --skip-coverage    Skip coverage verification (when deselected by Borr at G0)
+  --skip-bruno       Skip Bruno CI & Bruno deploy suites (when deselected by Borr at G0)
   --skip-deploy      Run quick, format, tests, coverage & Bruno CI only (skip Docker deploy)
   --keep-alive       Keep deployed stack running after Bruno deploy verification
 EOF
@@ -29,6 +33,8 @@ while [[ $# -gt 0 ]]; do
     case "$1" in
         --design-dir) DESIGN_DIR="${2:-}"; shift 2 ;;
         --base) DIFF_BASE="${2:-HEAD}"; shift 2 ;;
+        --skip-coverage) SKIP_COVERAGE=true; shift ;;
+        --skip-bruno) SKIP_BRUNO=true; shift ;;
         --skip-deploy) SKIP_DEPLOY=true; shift ;;
         --keep-alive) KEEP_ALIVE=true; shift ;;
         -h|--help) usage; exit 0 ;;
@@ -103,8 +109,16 @@ QUICK_ARGS=(--quick --base "${DIFF_BASE}")
 run_step "QuickGates" ".agents/scripts/verify-gates.sh ${QUICK_ARGS[*]}" || true
 run_step "Format" "${FMT_CMD}" || true
 run_step "Tests" "${TEST_CMD}" || true
-run_step "Coverage" "${COV_CMD}" || true
-run_step "BrunoCI" "${BRUNO_CI_CMD}" || true
+if [[ "${SKIP_COVERAGE}" == "true" ]]; then
+    printf '[SKIP] %-14s | --skip-coverage set\n' "Coverage"
+else
+    run_step "Coverage" "${COV_CMD}" || true
+fi
+if [[ "${SKIP_BRUNO}" == "true" ]]; then
+    printf '[SKIP] %-14s | --skip-bruno set\n' "BrunoCI"
+else
+    run_step "BrunoCI" "${BRUNO_CI_CMD}" || true
+fi
 
 if [[ "${SKIP_DEPLOY}" == "true" ]]; then
     printf '[SKIP] %-14s | --skip-deploy set\n' "DeployStack"
@@ -120,7 +134,11 @@ else
     [[ -n "${TEARDOWN_CMD}" ]] && eval "${TEARDOWN_CMD}" >"${CACHE_DIR}/e2e-preclean.log" 2>&1 || true
     DEPLOYED=true
     if run_step "DeployStack" "${DEPLOY_CMD}"; then
-        run_step "BrunoDeploy" "${BRUNO_DEPLOY_CMD}" || true
+        if [[ "${SKIP_BRUNO}" == "true" ]]; then
+            printf '[SKIP] %-14s | --skip-bruno set\n' "BrunoDeploy"
+        else
+            run_step "BrunoDeploy" "${BRUNO_DEPLOY_CMD}" || true
+        fi
     fi
 fi
 

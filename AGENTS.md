@@ -15,19 +15,19 @@ Plug-and-play workflow orchestrated by **Norns (Orchestrator)** across **Odin (S
 - **Tier `M`** (1 endpoint/slice; additive schema/index/DTO): Lean HLD + LLD + Ledger -> Slices -> Dual Review -> CL -> Git/Push -> *(optional Janus `G8`)*.
 - **Tier `L`** (new domain, breaking change, auth/One-Way Door): Full HLD/ADRs/STRIDE/FMEA + LLD + Dev Plan -> Slices -> Dual Review -> CL -> Git/Push -> *(optional Janus `G8`)*.
 
-## SDLC Fail-Closed Gate Lifecycle (Orchestrated Sequentially by Norns — Never Skip a Gate)
+## SDLC Fail-Closed Gate Lifecycle (Orchestrated Sequentially by Norns — Borr-Selectable at `G0`)
 | Gate | SDLC Phase & Owner | Required Deliverable & Hard Stop |
 | :-: | :--- | :--- |
-| **G0** | Phase 1: Requirements & Planning — **Norns** | `repo-snapshot.md`, `execution-log.md`, tier (`S`/`M`/`L`), Goals/Non-Goals, open questions |
-| **G1** | Phase 2: System Architecture (HLD) — **Odin** (L6+) | `hld.md`, `adr-*.md` *(zero code)* |
-| **G2** | Phase 3: Detailed Design (LLD) — **Loki** (L5) | `lld.md`, `contract-ledger.md`, `development-plan.md` *(zero code)* |
-| **G3.N** | Phase 4: Implementation & Slice Tests — **Thor** (L4) | **Pause after EACH `Feature N`**: diff stat, `verify-gates.sh --slice`, coverage, Bruno, deviations |
-| **G4** | Phase 5: Code Review & QA — **Loki** + **Odin** | Evidence-based delta review (`PASS/FAIL` + `[BLOCKER\|SUGGESTION\|NIT]`); **max 1 fix round** before escalation |
-| **G5** | Phase 6: E2E Verification & Local Deploy — **Thor** (L4) | `run-e2e-flow.sh` (tests, `>=95%` cov, Bruno `ci`, local deploy, Bruno `deploy`, teardown) + `changelist.md` |
-| **G6** | Phase 7a: Release Prep (Local Git) — **Thor** (L4) | Confirm branch name, **exact staged files** (protect unrelated dirty files), commit messages |
-| **G7** | Phase 7b: Remote Delivery (Push/PR) — **Thor** (L4) | Confirm commit SHAs & PR body **before `git push`** |
-| **G8** | Phase 8: Retrospective & Improvement — **Janus** | Triggered by **Norns** when `execution-log.md` records errors/friction: `agent-improvement-plan.md` *(zero edits until approved)* |
+| **G0** | Phase 1: Requirements, Planning & **Flow Selection** — **Norns** | `repo-snapshot.md`, `execution-log.md`, tier (`S`/`M`/`L`), **list all default flow steps & ask Borr which steps to include/skip**, Goals/Non-Goals, open questions |
+| **G1** | Phase 2: System Architecture (HLD) — **Odin** (L6+) | `hld.md`, `adr-*.md` *(zero code; skipped if deselected at `G0`)* |
+| **G2** | Phase 3: Detailed Design (LLD) — **Loki** (L5) | `lld.md`, `contract-ledger.md`, `development-plan.md` *(zero code; skipped if deselected at `G0`)* |
+| **G3.N** | Phase 4: Implementation & Slice Tests — **Thor** (L4) | **Pause after EACH `Feature N`**: diff stat, `verify-gates.sh --slice`, coverage, Bruno *(if selected)*, deviations |
+| **G4** | Phase 5: Code Review & QA — **Loki** + **Odin** | Evidence-based delta review (`PASS/FAIL` + `[BLOCKER\|SUGGESTION\|NIT]`); **max 1 fix round** before escalation *(skipped if deselected at `G0`)* |
+| **G5** | Phase 6: E2E Verification & Local Deploy — **Thor** (L4) | `run-e2e-flow.sh` (runs only Borr-selected checks: tests, coverage, Bruno, deploy) + `changelist.md` *(skipped if deselected at `G0`)* |
+| **G6** | Phase 7a: Release Prep (Local Git) — **Thor** (L4) | Confirm branch name, **exact staged files** (protect unrelated dirty files), commit messages *(skipped if deselected at `G0`)* |
+| **G7** | Phase 7b: Remote Delivery (Push/PR) — **Thor** (L4) | Confirm commit SHAs & PR body **before `git push`** *(skipped if deselected at `G0`)* |
+| **G8** | Phase 8: Retrospective & Improvement — **Janus** | Triggered by **Norns** when `execution-log.md` records errors/friction *(and `retrospective` selected at `G0`)*: `agent-improvement-plan.md` *(zero edits until approved)* |
 
-**Gate Rule**: Artifacts carry YAML `gate_status: PENDING_BORR | APPROVED | REVISE`. Present a `<= 12`-line **Gate Decision Card** (`Approve` / `Revise` / `Abort`) and refuse to proceed unless prerequisite `gate_status` is `APPROVED`.
+**Flow Selection & Gate Rule**: At **`G0`**, Norns **must first list all default flow steps** (`hld`, `lld`, `coding`, `code-review`, `coverage`, `bruno`, `local-deploy`, `git-commit-pr`, `retrospective`) and ask **Borr** via `ask_question` (multi-select) / Gate 0 Card which steps to incorporate. Norns records `selected_flow` in `execution-log.md`, executes **only** selected steps in order, and marks deselected steps `SKIPPED`. Every selected gate remains fail-closed (`gate_status: PENDING_BORR | APPROVED | REVISE`) with a `<= 12`-line **Gate Decision Card** (`Approve` / `Revise` / `Abort`).
 
 **Direct Maintenance Exception**: Only for explicit single-step ops/typo/config requests, execute directly while still enforcing formatting, tests, dirty-file safety, and `G6`/`G7` before commit/push.

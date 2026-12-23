@@ -4,10 +4,10 @@ Deterministic 8-phase **SDLC** workflow orchestrated sequentially by **Norns (Or
 
 ```mermaid
 flowchart TD
-    Req["User Requirement"] --> P1["Phase 1: Requirements & Planning\nNorns: Snapshot + Tier + Execution Log"]
-    P1 --> G0{"G0 (Borr)\nScope & Tier"}
-    G0 -- "Approve (M/L)" --> P2["Phase 2: System Architecture (HLD)\nOdin: hld.md + ADRs (0 code)"]
-    G0 -- "Approve (Tier S)" --> P3
+    Req["User Requirement"] --> P1["Phase 1: Requirements, Planning & Flow Selection\nNorns: Snapshot + Tier + Default Flow Checklist"]
+    P1 --> G0{"G0 (Borr)\nApprove Scope & Selected Flow"}
+    G0 -- "hld selected" --> P2["Phase 2: System Architecture (HLD)\nOdin: hld.md + ADRs (0 code)"]
+    G0 -- "hld skipped" --> P3
     P2 --> G1{"G1 (Borr)\nHLD / ADRs"}
     G1 -- "Approve" --> P3["Phase 3: Detailed Design (LLD)\nLoki: lld.md + Ledger + Dev Plan (0 code)"]
     P3 --> G2{"G2 (Borr)\nLLD & Slices"}
@@ -31,7 +31,7 @@ flowchart TD
     G8 -- "Decline" --> Done
 ```
 
-> **Norns Cross-Cutting Spine**: Enforces `gate_status: APPROVED` before every phase transition (`G0 -> G8`), presents every Gate Decision Card to **Borr (The Creator of All)**, logs all tool/test failures, `[BLOCKER]`s, and gate revisions into `docs/design/<slug>/execution-log.md` across Phases 1–7, and decides whether to invoke **Janus** in Phase 8.
+> **Norns Cross-Cutting Spine**: At **`G0`**, Norns first lists all default flow steps (`hld`, `lld`, `coding`, `code-review`, `coverage`, `bruno`, `local-deploy`, `git-commit-pr`, `retrospective`) and asks **Borr (The Creator of All)** which steps to incorporate. Deselected steps are recorded in `execution-log.md` (`skipped_flow`) and bypassed cleanly; every selected step remains fail-closed (`gate_status: APPROVED`). Norns also logs all tool/test failures, `[BLOCKER]`s, and gate revisions into `execution-log.md` and invokes **Janus** in Phase 8 when `retrospective` is selected and errors exist.
 
 ## Role & Responsibility Matrix
 | Agent / Role | Owned SDLC Phases | Write Scope | Hard Boundary |
@@ -64,7 +64,7 @@ flowchart TD
 ## SDLC Gate Contracts
 | Gate | SDLC Phase | Entry Precondition | Outputs & Verification | Token Optimization |
 | :-: | :--- | :--- | :--- | :--- |
-| **G0** | 1. Requirements & Planning | User request | `repo-snapshot.md`, `execution-log.md`, tier, Goals/Non-Goals, questions | Cached once via `manifest_hash` |
+| **G0** | 1. Requirements, Planning & Flow Selection | User request | `repo-snapshot.md`, `execution-log.md`, tier, **Borr-selected flow steps**, Goals/Non-Goals, questions | Cached once via `manifest_hash`; skips unselected steps |
 | **G1** | 2. System Architecture (HLD) | `G0` approved *(Tier M/L)* | `hld.md`, `adr-*.md` + `verify-gates.sh --quick` | Skipped for Tier `S` |
 | **G2** | 3. Detailed Design (LLD) | `G1` approved *(or `G0` Tier S)* | `lld.md`, `contract-ledger.md`, `development-plan.md` + `--quick` | Ledger caps handoffs `<= 120` lines |
 | **G3.N** | 4. Implementation & Slice Tests | `G2` + `G3.(N-1)` approved | Single slice code/tests/spec/Bruno + `verify-gates.sh --slice` | Catches drift after 1 slice; `<= 25` lines |

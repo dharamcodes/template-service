@@ -57,18 +57,18 @@ Drop-in, project-agnostic engineering governance orchestrated sequentially by **
 
 ## 3. How to Use the Agentic SDLC Flow
 
-You interact with **Norns** (the Orchestrator). Norns manages the sequence strictly across **8 SDLC phases** and **pauses at every gate (`G0–G8`)** with a compact Gate Decision Card until you explicitly approve.
+You interact with **Norns** (the Orchestrator). At **Gate 0 (`G0`)**, Norns **first lists all default SDLC flow steps** and asks **Borr** to select/approve which steps to incorporate (`hld`, `lld`, `coding`, `code-review`, `coverage`, `bruno`, `local-deploy`, `git-commit-pr`, `retrospective`). Any step you unselect is recorded in `execution-log.md` and **skipped**; every selected step executes sequentially with a fail-closed Gate Decision Card.
 
-| Phase | Gate | What Happens | Your Action |
-| :--- | :-: | :--- | :--- |
-| **1. Requirements & Planning** | **G0** | **Norns** loads/refreshes `repo-snapshot.md`, classifies Tier (`S`/`M`/`L`), lists Goals/Non-Goals & open questions, and initializes `execution-log.md`. | Answer any open questions & reply **`Approve`** (or adjust tier/scope). |
-| **2. System Architecture (HLD)** | **G1** | **Odin (L6+)** writes `hld.md` + `adr-*.md` *(zero code; skipped on Tier `S`)*. | Review architecture/trade-offs & reply **`Approve`** or **`Revise: ...`**. |
-| **3. Detailed Design (LLD)** | **G2** | **Loki (L5)** writes `lld.md`, `contract-ledger.md`, and ordered vertical slices in `development-plan.md` *(zero code)*. | Review contracts & slice order; reply **`Approve`** or **`Revise: ...`**. |
-| **4. Implementation & Slice Tests** | **G3.N** | **Thor (L4)** implements **one `Feature N` at a time** (test-first, `verify-gates.sh --slice`) and stops after every slice. | Check diff stat & verification; reply **`Approve`** to advance to `Feature N+1`. |
-| **5. Code Review & QA** | **G4** | **Loki** (Pass 1) then **Odin** (Pass 2) perform fresh-context delta reviews. Max 1 autonomous fix round; blockers/waivers escalate to you. | Resolve any escalated blockers/waivers & reply **`Approve`**. |
-| **6. E2E Verification & Local Deploy** | **G5** | **Thor** runs `.agents/scripts/run-e2e-flow.sh` (format, all tests, `>=95%` coverage, Bruno `ci`, local full-stack deploy, Bruno `deploy`, teardown) and finalizes `changelist.md`. | Review final CL & verification proof; reply **`Approve`**. |
-| **7. Release & SCM Delivery** | **G6 / G7** | **Thor** proposes branch name, exact staged files, and commit messages (**G6**), then reports commit SHAs & PR draft before any `git push` (**G7**). | Reply **`Approve`** at `G6` (local commit) and **`Approve`** at `G7` (push/PR). |
-| **8. Retrospective & Improvement** | **G8** | If **Norns** logged any errors/blockers/friction in `execution-log.md`, **Janus** drafts `agent-improvement-plan.md` (`IMP-1..N`, zero edits). | Reply **`Accept all`**, **`Accept IMP-1, IMP-2`**, **`Revise`**, or **`Decline`**. |
+| Phase | Flow Key | Gate | Default | What Happens | Your Action |
+| :--- | :--- | :-: | :-: | :--- | :--- |
+| **1. Requirements, Planning & Flow Selection** | `planning` | **G0** | **Always** | **Norns** loads `repo-snapshot.md`, classifies Tier (`S`/`M`/`L`), **lists all default flow steps for Borr to pick**, lists Goals/Non-Goals & open questions, and initializes `execution-log.md`. | **Select which flow steps to include**, answer open questions & reply **`Approve`**. |
+| **2. System Architecture (HLD)** | `hld` | **G1** | ON *(M/L)* / OFF *(S)* | **Odin (L6+)** writes `hld.md` + `adr-*.md` *(zero code; skipped if deselected at `G0`)*. | Review architecture/trade-offs & reply **`Approve`** or **`Revise: ...`**. |
+| **3. Detailed Design (LLD)** | `lld` | **G2** | ON | **Loki (L5)** writes `lld.md`, `contract-ledger.md`, and ordered vertical slices in `development-plan.md` *(zero code; skipped if deselected at `G0`)*. | Review contracts & slice order; reply **`Approve`** or **`Revise: ...`**. |
+| **4. Implementation & Slice Tests** | `coding` | **G3.N** | ON | **Thor (L4)** implements **one `Feature N` at a time** (test-first, `verify-gates.sh --slice`; omits Bruno if `bruno` deselected) and stops after every slice. | Check diff stat & verification; reply **`Approve`** to advance to `Feature N+1`. |
+| **5. Code Review & QA** | `code-review` | **G4** | ON | **Loki** (Pass 1) then **Odin** (Pass 2) perform fresh-context delta reviews *(skipped if deselected at `G0`)*. Max 1 autonomous fix round; blockers/waivers escalate to you. | Resolve any escalated blockers/waivers & reply **`Approve`**. |
+| **6. E2E Verification & Local Deploy** | `coverage`, `bruno`, `local-deploy` | **G5** | ON | **Thor** runs `.agents/scripts/run-e2e-flow.sh` passing `--skip-coverage`, `--skip-bruno`, and/or `--skip-deploy` for any step deselected at `G0`, and finalizes `changelist.md`. | Review final CL & verification proof; reply **`Approve`**. |
+| **7. Release & SCM Delivery** | `git-commit-pr` | **G6 / G7** | ON | **Thor** proposes branch name, exact staged files, and commit messages (**G6**), then reports commit SHAs & PR draft before any `git push` (**G7**) *(skipped if deselected at `G0`)*. | Reply **`Approve`** at `G6` (local commit) and **`Approve`** at `G7` (push/PR). |
+| **8. Retrospective & Improvement** | `retrospective` | **G8** | ON *(if errors)* | If selected and **Norns** logged errors/blockers/friction in `execution-log.md`, **Janus** drafts `agent-improvement-plan.md` (`IMP-1..N`, zero edits). | Reply **`Accept all`**, **`Accept IMP-1, IMP-2`**, **`Revise`**, or **`Decline`**. |
 
 For the full Mermaid workflow diagram and gate contracts, see [delivery-lifecycle.md](./references/delivery-lifecycle.md).
 
@@ -131,7 +131,7 @@ Load the project context dynamically from `.agents/cache/repo-snapshot.md` (refr
 ### Constraints & References (Optional)
 - <Existing files, endpoints, SLAs, backward-compatibility rules, or leave "Follow repo conventions">
 
-Start at Phase 1 (G0): present the snapshot summary, confirmed tier, Goals/Non-Goals, and any open questions, then stop for my approval before invoking Odin.
+Start at Phase 1 (G0): present the snapshot summary, confirmed tier, the full default flow checklist for me to select/skip steps, Goals/Non-Goals, and any open questions, then stop for my approval before invoking any downstream agent.
 ```
 
 ### B. Fast-Track Small Change / Bugfix Prompt (Tier `S`)
@@ -178,5 +178,5 @@ Decline
 | `.agents/scripts/verify-gates.sh --init-snapshot` | Phase 1 (`G0`) or when manifests change | Dynamically generates `.agents/cache/repo-snapshot.md` (project name, stack, commands, packages) |
 | `.agents/scripts/verify-gates.sh --quick [--design-dir DIR]` | Phases 2, 3, 8 (`G1`, `G2`, `G8`) | Hygiene, snapshot freshness, API spec JSON/dup-keys, 3-way parity, diff-lint, Mermaid/gate YAML, `AgentConfig` |
 | `.agents/scripts/verify-gates.sh --slice [--design-dir DIR]` | Phase 4 (`G3.N`) after each slice | `--quick` + formatter + test suite |
-| `.agents/scripts/verify-gates.sh --full [--design-dir DIR]` | Phase 4 Exit / Phase 5 (`G4`) | `--slice` + `>= 95%` coverage gate + Bruno `ci` |
-| `.agents/scripts/run-e2e-flow.sh [--design-dir DIR]` *(or `--release`)* | Phase 6 (before `G5`) | Full end-of-flow: `--quick` -> format -> tests -> `>= 95%` coverage -> Bruno `ci` -> local full-stack deploy -> Bruno `deploy` -> clean teardown |
+| `.agents/scripts/verify-gates.sh --full [--skip-coverage] [--skip-bruno] [--design-dir DIR]` | Phase 4 Exit / Phase 5 (`G4`) | `--slice` + `>= 95%` coverage gate + Bruno `ci` *(honors `--skip-*` flags)* |
+| `.agents/scripts/run-e2e-flow.sh [--skip-coverage] [--skip-bruno] [--skip-deploy] [--design-dir DIR]` *(or `--release`)* | Phase 6 (before `G5`) | Full end-of-flow: `--quick` -> format -> tests -> coverage -> Bruno `ci` -> local deploy -> Bruno `deploy` -> teardown *(skips deselected steps)* |

@@ -17,5 +17,5 @@ tools: [read_file, edit_file, write_file, run_command, manage_task, search_web]
 
 **Hard Boundaries**:
 - Write **only** under `docs/design/<feature-slug>/` — **never** edit production or test code.
-- Refuse Stage 2 unless `hld.md` has `gate_status: APPROVED` (`G1`); stop at `G2`.
+- Refuse Stage 2 unless `hld.md` has `gate_status: APPROVED` (`G1`) — **except** when `hld` was explicitly deselected at `G0` in `execution-log.md` (then start from `G0` approved); stop at `G2`.
 - Reply `<= 20` lines with artifact links, slice/finding summary, and the Gate Decision Card.

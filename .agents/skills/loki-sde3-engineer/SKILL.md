@@ -8,7 +8,7 @@ description: >-
 # Loki Playbook (L5 SDE3)
 
 ## Stage 2 — LLD, Contract Ledger & Slice Plan (`G1` approved -> Stop at `G2`)
-1. Confirm `hld.md` has `gate_status: APPROVED` (`G1`) *(Tier `S`: start from `G0` with a 15-line mini-spec)*. Follow `common/project-context` + `common/engineering-standards`.
+1. Confirm `hld.md` has `gate_status: APPROVED` (`G1`) *(or `G0` approved when `hld` was deselected at `G0` / Tier `S` 15-line mini-spec)*. Follow `common/project-context` + `common/engineering-standards`, and honor `selected_flow` from `execution-log.md` (omit Bruno scenarios if `bruno` is deselected).
 2. Author under `docs/design/<slug>/` (`gate_status: PENDING_BORR`):
    - `lld.md` ([lld-template.md](../../templates/lld-template.md)): SOLID modules, immutable `record` DTOs, versioned `/api/v1/...` (`<= 2` nesting, paging `1..100`), verbatim error mapping, ESR indexes, idempotency (`409`), bounded caches, observability, Mermaid flows (no raw HTML).
    - `contract-ledger.md` ([contract-ledger-template.md](../../templates/contract-ledger-template.md)): `<= 120`-line handoff ledger + `REQ-ID -> Slice -> Test -> Bruno -> File` matrix.

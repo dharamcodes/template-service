@@ -11,7 +11,7 @@ description: >-
 Manages strict delivery order without altering the responsibilities of **Odin (L6+)**, **Loki (L5)**, **Thor (L4)**, or **Janus (Improver)**.
 
 ## 1. Phase 1 — Requirements, Planning & Flow Selection (`G0`)
-Follow `common/project-context`. Classify tier (`S`/`M`/`L`) and **before invoking any downstream agent**, list all **default SDLC flow steps** and ask **Borr** to approve/select which steps to incorporate (prefer `ask_question` with `is_multi_select: true`, or explicit checklist in the `G0` card):
+Follow `common/project-context`. Classify tier (`S`/`M`/`L`) and **before invoking any downstream agent**, present the `G0` Gate Decision Card (with all default SDLC flow steps) and **MUST invoke `ask_question`** with: (a) a multi-select question (`is_multi_select: true`) for Borr to pick which flow steps to incorporate, (b) any open clarifying questions, and (c) the `G0` approval decision (`(Recommended) Approve & continue` | `Revise (specify changes)` | `Pause / Abort`) — **never** ask Borr to type approvals in chat:
 1. `hld` — **Phase 2: HLD & ADRs** (`G1`, Odin) *(default: ON for M/L, OFF for S)*
 2. `lld` — **Phase 3: LLD, Contract Ledger & Slice Plan** (`G2`, Loki) *(default: ON)*
 3. `coding` — **Phase 4: Coding & Slice Unit Tests** (`G3.N`, Thor) *(default: ON)*
@@ -22,10 +22,11 @@ Follow `common/project-context`. Classify tier (`S`/`M`/`L`) and **before invoki
 8. `git-commit-pr` — **Local Git Commit (`G6`) & Push/PR (`G7`)** (Thor) *(default: ON)*
 9. `retrospective` — **Phase 8: Retrospective & Improvement** (`G8`, Janus, if errors logged) *(default: ON)*
 
-Record the Borr-approved `selected_flow` in `docs/design/<slug>/execution-log.md` via [execution-log-template.md](../../templates/execution-log-template.md), mark unselected steps `SKIPPED (deselected at G0)`, create the live checklist (`update_steps`) containing **only** selected steps, and **HARD STOP at `G0`** until Borr approves scope + flow.
+Record the Borr-approved `selected_flow` in `docs/design/<slug>/execution-log.md` via [execution-log-template.md](../../templates/execution-log-template.md), mark unselected steps `SKIPPED (deselected at G0)`, create the live checklist (`update_steps`) containing **only** selected steps, and **HARD STOP at `G0`** until Borr approves scope + flow via the `ask_question` form.
 
 ## 2. Strict Sequential SDLC State Machine (`Phase 2` -> `Phase 7`)
 Execute **only steps present in `selected_flow`**; skip any deselected step (advance directly to the next selected step's precondition using the last approved gate). Verify prerequisite `gate_status: APPROVED` before every handoff; pass only compact context (`repo-snapshot.md`, `execution-log.md` `selected_flow`, `contract-ledger.md` if `lld` ran, paths, `last_reviewed_sha`).
+**Mandatory Approval Form Rule**: At **every** selected gate stop (`G1–G7`), display the subagent's `<= 12`-line Gate Decision Card AND **immediately invoke `ask_question`** with selectable options (`(Recommended) Approve & continue` | `Revise (specify changes)` | `Pause / Abort`) — **never** ask Borr to type `Approve` in chat.
 
 | SDLC Phase (Flow Key) | Precondition | Agent | Gate & Transition Rule |
 | :--- | :--- | :--- | :--- |
@@ -39,4 +40,4 @@ Execute **only steps present in `selected_flow`**; skip any deselected step (adv
 
 ## 3. Execution Error Capture & Phase 8 — Retrospective (`Janus` -> Gate `G8`)
 - Log every tool/script failure, gate revision, `[BLOCKER]`, contract drift, or retry in `docs/design/<slug>/execution-log.md` (`ERR-N`).
-- After the final selected phase (or abort/escalation with errors): if `retrospective` was deselected at `G0` or `ERR` count is `0`, close cleanly; otherwise invoke `janus` (Phase 1) -> **HARD STOP at `G8`** (`Accept all` | `Accept selected IMP-IDs` | `Revise` | `Decline`) -> on accept, mark `APPROVED` and invoke `janus` (Phase 2) to apply only accepted items and verify with `verify-gates.sh --quick`.
+- After the final selected phase (or abort/escalation with errors): if `retrospective` was deselected at `G0` or `ERR` count is `0`, close cleanly; otherwise invoke `janus` (Phase 1) -> **HARD STOP at `G8`**: present the `G8` Gate Decision Card and **MUST invoke `ask_question`** (`(Recommended) Accept all IMPs` | `Accept selected IMP-IDs` | `Revise plan` | `Decline & close`) -> on accept, mark `APPROVED` and invoke `janus` (Phase 2) to apply only accepted items and verify with `verify-gates.sh --quick`.

@@ -58,11 +58,9 @@ if [[ -f "${GATES_ENV}" ]]; then
 fi
 
 # Auto-detect JAVA_HOME for non-interactive shells (e.g., SDKMAN lazy-loaded in ~/.zshrc)
-if [[ -z "${JAVA_HOME:-}" ]] && ! java -version >/dev/null 2>&1; then
-    if [[ -x "${HOME}/.sdkman/candidates/java/current/bin/java" ]]; then
-        export JAVA_HOME="${HOME}/.sdkman/candidates/java/current"
-        export PATH="${JAVA_HOME}/bin:${PATH}"
-    fi
+if [[ -z "${JAVA_HOME:-}" && -x "${HOME}/.sdkman/candidates/java/current/bin/java" ]]; then
+    export JAVA_HOME="${HOME}/.sdkman/candidates/java/current"
+    export PATH="${JAVA_HOME}/bin:${PATH}"
 fi
 
 detect_stack() {
@@ -500,7 +498,7 @@ if [[ "${MODE}" == "slice" || "${MODE}" == "full" ]]; then
     fi
 
     run_step() {
-        local label="$1" cmd="$2" log_file="${CACHE_DIR}/${label}.log"
+        local label="$1" cmd="$2" log_file="${CACHE_DIR}/${1}.log"
         mkdir -p "${CACHE_DIR}"
         if [[ -z "${cmd}" ]]; then
             printf '[SKIP] %-12s | not configured\n' "${label}"

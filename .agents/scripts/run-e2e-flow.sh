@@ -51,11 +51,9 @@ if [[ -f "${GATES_ENV}" ]]; then
 fi
 
 # Auto-detect JAVA_HOME for non-interactive shells (e.g., SDKMAN lazy-loaded in ~/.zshrc)
-if [[ -z "${JAVA_HOME:-}" ]] && ! java -version >/dev/null 2>&1; then
-    if [[ -x "${HOME}/.sdkman/candidates/java/current/bin/java" ]]; then
-        export JAVA_HOME="${HOME}/.sdkman/candidates/java/current"
-        export PATH="${JAVA_HOME}/bin:${PATH}"
-    fi
+if [[ -z "${JAVA_HOME:-}" && -x "${HOME}/.sdkman/candidates/java/current/bin/java" ]]; then
+    export JAVA_HOME="${HOME}/.sdkman/candidates/java/current"
+    export PATH="${JAVA_HOME}/bin:${PATH}"
 fi
 
 FMT_CMD="${GATE_FORMAT_CMD:-./gradlew spotlessCheck --console=plain --quiet}"

@@ -20,12 +20,13 @@ Drop-in, project-agnostic engineering governance orchestrated sequentially by **
 ├── skills/
 │   ├── common/                            # Deduplicated shared skills across agents
 │   │   ├── project-context/SKILL.md       # Step 0 snapshot reuse, grounding & Gate Decision Card
+│   │   ├── design-patterns/SKILL.md       # GoF/enterprise pattern matrix, SOLID mapping, YAGNI & anti-sloppiness bounds
 │   │   ├── engineering-standards/SKILL.md # Merged Clean Code, SOLID, Security/STRIDE, Perf, Observability & FIRST >=95%
 │   │   └── code-review/SKILL.md           # Evidence-based delta review rubric & G4/G5 guard
 │   ├── norns-orchestrator/SKILL.md        # Sequential SDLC orchestration (G0–G8), error capture & Janus trigger
-│   ├── odin-staff-architect/SKILL.md      # Phase 2 HLD/ADR/PRR & Phase 5 Staff delta review
-│   ├── loki-sde3-engineer/SKILL.md        # Phase 3 LLD/Ledger/Plan & Phase 5 SDE3 delta review
-│   ├── thor-developer/SKILL.md            # Phase 4 slices (G3.N), Phase 6 E2E/CL (G5), Phase 7 Git (G6/G7)
+│   ├── odin-staff-architect/SKILL.md      # Phase 2 HLD/ADR/PRR, Phase 3 G2 pattern audit (M/L) & Phase 5 Staff review
+│   ├── loki-sde3-engineer/SKILL.md        # Phase 3 LLD (pattern table)/Ledger/Plan & Phase 5 SDE3 delta review
+│   ├── thor-developer/SKILL.md            # Phase 4 locked-pattern minimal slices (G3.N), Phase 6 E2E/CL (G5), Phase 7 Git (G6/G7)
 │   └── janus-agent-improver/SKILL.md      # Phase 8 retrospective error analysis & improvement plan (G8)
 ├── templates/                             # Lean YAML-gated templates (hld, adr, lld, contract-ledger, dev-plan, cl, pr, execution-log, improvement-plan)
 └── references/                            # On-demand deep manuals (delivery-lifecycle, coding-standards, code-review-guide)
@@ -63,7 +64,7 @@ You interact with **Norns** (the Orchestrator). At **Gate 0 (`G0`)**, Norns **fi
 | :--- | :--- | :-: | :-: | :--- | :--- |
 | **1. Requirements, Planning & Flow Selection** | `planning` | **G0** | **Always** | **Norns** loads `repo-snapshot.md`, classifies Tier (`S`/`M`/`L`), **opens a multi-select form of all default flow steps**, lists Goals/Non-Goals & open questions, and initializes `execution-log.md`. | **Pick flow steps & select `Approve & continue`** in the form. |
 | **2. System Architecture (HLD)** | `hld` | **G1** | ON *(M/L)* / OFF *(S)* | **Odin (L6+)** writes `hld.md` + `adr-*.md` *(zero code; skipped if deselected at `G0`)*. | Review architecture/trade-offs & select **`Approve & continue`** or **`Revise (specify changes)`**. |
-| **3. Detailed Design (LLD)** | `lld` | **G2** | ON | **Loki (L5)** writes `lld.md`, `contract-ledger.md`, and ordered vertical slices in `development-plan.md` *(zero code; skipped if deselected at `G0`)*. | Review contracts & slice order; select **`Approve & continue`** or **`Revise (specify changes)`**. |
+| **3. Detailed Design (LLD)** | `lld` | **G2** | ON | **Loki (L5)** writes `lld.md` (with pattern & SOLID decisions), `contract-ledger.md`, and `development-plan.md`; on Tier `M`/`L`, **Odin** runs a pre-coding Pattern & YAGNI Audit (`<= 1` revision loop) *(zero code; skipped if deselected at `G0`)*. | Review contracts, pattern verdict & slice order; select **`Approve & continue`** or **`Revise (specify changes)`**. |
 | **4. Implementation & Slice Tests** | `coding` | **G3.N** | ON | **Thor (L4)** implements **one `Feature N` at a time** (test-first, `verify-gates.sh --slice`; omits Bruno if `bruno` deselected) and stops after every slice. | Check diff stat & verification; select **`Approve & continue`** to advance to `Feature N+1`. |
 | **5. Code Review & QA** | `code-review` | **G4** | ON | **Loki** (Pass 1) then **Odin** (Pass 2) perform fresh-context delta reviews *(skipped if deselected at `G0`)*. Max 1 autonomous fix round; blockers/waivers escalate to you. | Resolve any escalated blockers/waivers & select **`Approve & continue`**. |
 | **6. E2E Verification & Local Deploy** | `coverage`, `bruno`, `local-deploy` | **G5** | ON | **Thor** runs `.agents/scripts/run-e2e-flow.sh` passing `--skip-coverage`, `--skip-bruno`, and/or `--skip-deploy` for any step deselected at `G0`, and finalizes `changelist.md`. | Review final CL & verification proof; select **`Approve & continue`**. |
@@ -84,8 +85,8 @@ Better inputs at **G0** prevent rework at **G1–G4** and keep token usage minim
    | Tier | Meaning | When to Use | What Runs in the SDLC Flow |
    | :-: | :--- | :--- | :--- |
    | **`S`** | **Small / Fast-Track** | `<= 2` files; bugfix, typo, minor refactor; **no** API, DB, or auth changes | Skips Odin HLD (`G1`); 15-line mini-spec (`G2`); 1 slice (`G3.1`); combined review -> E2E/CL -> Git/Push |
-   | **`M`** | **Medium** *(standard feature)* | **1 new endpoint or vertical slice**; additive DTO, schema, or index change; reversible (**Two-Way Door**) decisions | **Lean** Odin HLD (`G1`, concise bounds) -> Loki LLD + Ledger + Slice Plan (`G2`) -> Thor slices (`G3.N`) -> dual review -> E2E/Deploy (`G5`) -> Git/Push (`G6`/`G7`) |
-   | **`L`** | **Large / High-Risk** | **New domain**, breaking API/schema change, auth/security redesign, or irreversible (**One-Way Door**) migration | **Full** Odin HLD + ADRs + QPS/latency math + SLOs + STRIDE + FMEA + PRR (`G1`) -> Loki LLD + Ledger + multi-slice Plan (`G2`) -> Thor slices (`G3.N`) -> dual review -> E2E/Deploy (`G5`) -> Git/Push (`G6`/`G7`) |
+   | **`M`** | **Medium** *(standard feature)* | **1 new endpoint or vertical slice**; additive DTO, schema, or index change; reversible (**Two-Way Door**) decisions | **Lean** Odin HLD (`G1`, concise bounds) -> Loki LLD + Ledger + Slice Plan + Odin `G2` pattern audit (`G2`) -> Thor slices (`G3.N`) -> dual review -> E2E/Deploy (`G5`) -> Git/Push (`G6`/`G7`) |
+   | **`L`** | **Large / High-Risk** | **New domain**, breaking API/schema change, auth/security redesign, or irreversible (**One-Way Door**) migration | **Full** Odin HLD + ADRs + QPS/latency math + SLOs + STRIDE + FMEA + PRR (`G1`) -> Loki LLD + Ledger + Plan + Odin `G2` pattern audit (`G2`) -> Thor slices (`G3.N`) -> dual review -> E2E/Deploy (`G5`) -> Git/Push (`G6`/`G7`) |
 
    *Rule of thumb*: Pick **`M`** for everyday feature additions (new endpoint, filter, additive field); pick **`L`** when a mistake would be hard/costly to undo (auth/RBAC, new domain, breaking migration).
 3. **Functional Requirements & Acceptance Criteria**: Numbered bullets (`REQ-1`, `REQ-2`, ...) with exact expected behavior, edge cases, and status codes if applicable.

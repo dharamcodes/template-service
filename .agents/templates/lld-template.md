@@ -12,13 +12,18 @@ base_sha: <git-sha>
 - **Grounding**: Cite verified live symbols as `path:line`; mark new files/symbols `[NEW]`.
 
 ## 1. Module, Package & SOLID Topology
-`[Real package paths only (YAGNI). Thin controllers, stateless services, strict compile-time mappers.]`
+`[Real package paths only (YAGNI). Thin controllers, stateless constructor-injected services (Direct SOLID Service by default), strict compile-time mappers.]`
 ```mermaid
 classDiagram
     class ResourceController { +create(Req) Res }
-    class ResourceService { <<interface>> }
+    class ResourceService { +create(Req) Res }
     ResourceController --> ResourceService
 ```
+
+### 1.1 Design Pattern & SOLID Decisions
+| Module / Seam | Chosen Pattern (or `Direct SOLID Service`) | SOLID Principle | Concrete Trigger / Seam | Why Not Simpler (YAGNI Check) |
+| :--- | :--- | :--- | :--- | :--- |
+| `[pkg.ClassName]` | `[Direct SOLID Service \| Pattern]` | `[SRP, OCP, DIP]` | `[Concrete today trigger or N/A]` | `[Why no extra interface/pattern or why needed today]` |
 
 ## 2. Schema & ESR Index Plan (Zero `COLLSCAN` / Zero `N+1`)
 - **Entity / Store**: `[collection/table, ID generator, audit fields, immutable views]`
@@ -49,4 +54,5 @@ sequenceDiagram
 ```
 
 ## 5. Gate G2 Sign-Off
+- **Odin G2 Pattern & YAGNI Audit** *(Tier `M`/`L`)*: `[PASS | REVISE — pattern validity, HLD boundary fit & YAGNI findings]`
 - [ ] `gate_status: APPROVED` (with `contract-ledger.md` & `development-plan.md`) — Notes: `[...]`

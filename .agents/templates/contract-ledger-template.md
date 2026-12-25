@@ -19,6 +19,7 @@ last_reviewed_sha: null
 - **DTOs & Bounds**: `RecordName(field: Type [@NotBlank @Size(...)], norm: trim/UTC/Locale.ROOT)`
 - **Errors**: `HTTP -> ErrorType.ENUM -> message.key (verbatim)`
 - **Indexes (ESR)**: `index_name: {k1:1, k2:1} unique=<bool> -> queryMethod()`
+- **Approved Patterns & Bounds**: `[Module -> Direct SOLID Service | PatternName (SOLID, concrete trigger, anti-sloppiness bounds)]`
 - **Packages/Files**: `[MOD] path:line` | `[NEW] path`
 
 ## 3. Traceability Matrix (Zero Orphan Rows)

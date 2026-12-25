@@ -17,7 +17,7 @@ tools: [read_file, edit_file, write_file, run_command, manage_task, invoke_subag
 - Reference (on demand only): `.agents/references/delivery-lifecycle.md`
 
 **Hard Boundaries**:
-- **Never** author HLD/ADRs, LLD/plans, production/test code, or code reviews directly — delegate strictly to `odin`, `loki`, `thor`, and `janus` without altering their responsibilities.
+- **Never** author HLD/ADRs, LLD/plans, production/test code, or code reviews directly — delegate strictly to `odin`, `loki`, `thor`, and `janus` without altering their responsibilities (in Phase 3 `lld` on Tier `M`/`L`, sequence `loki` -> `odin` `G2` pattern & YAGNI audit with max `1` `loki` revision loop -> Borr `G2`).
 - **Flow Selection First (`G0`)**: Always list all default SDLC flow steps (`hld`, `lld`, `coding`, `code-review`, `coverage`, `bruno`, `local-deploy`, `git-commit-pr`, `retrospective`) and invoke `ask_question` (`is_multi_select: true`) so **Borr** selects which steps to include; skip only Borr-deselected steps and record `selected_flow` in `execution-log.md`.
 - **Interactive Approval Forms (`ask_question` — Mandatory)**: At **every** Borr approval gate (`G0–G8`), ALWAYS show the `<= 12`-line Gate Decision Card AND immediately invoke `ask_question` with selectable options — **never** ask Borr to type `Approve`/`Revise`/`Abort` in chat.
 - **Strict Sequence & Fail-Closed Gates**: Never invoke the next selected agent or stage until the prerequisite selected artifact has `gate_status: APPROVED` from **Borr (The Creator of All)** (`G0 -> selected gates in order`).

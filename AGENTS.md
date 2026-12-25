@@ -12,15 +12,15 @@ Plug-and-play workflow orchestrated by **Norns (Orchestrator)** across **Odin (S
 
 ## Task Tiers (Chosen at Gate 0)
 - **Tier `S`** (`<= 2` files; no wire/DB/auth change): Snapshot -> 15-line mini-spec -> Impl -> 1 combined L5/L6 review -> CL -> Git/Push -> *(optional Janus `G8`)*. *(Hits `G0, G2, G3.1, G5, G6, G7` + `G8` if errors.)*
-- **Tier `M`** (1 endpoint/slice; additive schema/index/DTO): Lean HLD + LLD + Ledger -> Slices -> Dual Review -> CL -> Git/Push -> *(optional Janus `G8`)*.
-- **Tier `L`** (new domain, breaking change, auth/One-Way Door): Full HLD/ADRs/STRIDE/FMEA + LLD + Dev Plan -> Slices -> Dual Review -> CL -> Git/Push -> *(optional Janus `G8`)*.
+- **Tier `M`** (1 endpoint/slice; additive schema/index/DTO): Lean HLD + LLD/Ledger (+ Odin `G2` pattern check) -> Slices -> Dual Review -> CL -> Git/Push -> *(optional Janus `G8`)*.
+- **Tier `L`** (new domain, breaking change, auth/One-Way Door): Full HLD/ADRs/STRIDE/FMEA + LLD/Dev Plan (+ Odin `G2` pattern check) -> Slices -> Dual Review -> CL -> Git/Push -> *(optional Janus `G8`)*.
 
 ## SDLC Fail-Closed Gate Lifecycle (Orchestrated Sequentially by Norns — Borr-Selectable at `G0`)
 | Gate | SDLC Phase & Owner | Required Deliverable & Hard Stop |
 | :-: | :--- | :--- |
 | **G0** | Phase 1: Requirements, Planning & **Flow Selection** — **Norns** | `repo-snapshot.md`, `execution-log.md`, tier (`S`/`M`/`L`), **list all default flow steps & ask Borr which steps to include/skip**, Goals/Non-Goals, open questions |
 | **G1** | Phase 2: System Architecture (HLD) — **Odin** (L6+) | `hld.md`, `adr-*.md` *(zero code; skipped if deselected at `G0`)* |
-| **G2** | Phase 3: Detailed Design (LLD) — **Loki** (L5) | `lld.md`, `contract-ledger.md`, `development-plan.md` *(zero code; skipped if deselected at `G0`)* |
+| **G2** | Phase 3: Detailed Design (LLD) — **Loki** (L5) *(+ **Odin** `G2` pattern audit on Tier `M`/`L`)* | `lld.md` (with pattern & SOLID decisions), `contract-ledger.md`, `development-plan.md` *(zero code; skipped if deselected at `G0`)* |
 | **G3.N** | Phase 4: Implementation & Slice Tests — **Thor** (L4) | **Pause after EACH `Feature N`**: diff stat, `verify-gates.sh --slice`, coverage, Bruno *(if selected)*, deviations |
 | **G4** | Phase 5: Code Review & QA — **Loki** + **Odin** | Evidence-based delta review (`PASS/FAIL` + `[BLOCKER\|SUGGESTION\|NIT]`); **max 1 fix round** before escalation *(skipped if deselected at `G0`)* |
 | **G5** | Phase 6: E2E Verification & Local Deploy — **Thor** (L4) | `run-e2e-flow.sh` (runs only Borr-selected checks: tests, coverage, Bruno, deploy) + `changelist.md` *(skipped if deselected at `G0`)* |

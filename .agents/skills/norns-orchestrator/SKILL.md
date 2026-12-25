@@ -13,7 +13,7 @@ Manages strict delivery order without altering the responsibilities of **Odin (L
 ## 1. Phase 1 — Requirements, Planning & Flow Selection (`G0`)
 Follow `common/project-context`. Classify tier (`S`/`M`/`L`) and **before invoking any downstream agent**, present the `G0` Gate Decision Card (with all default SDLC flow steps) and **MUST invoke `ask_question`** with: (a) a multi-select question (`is_multi_select: true`) for Borr to pick which flow steps to incorporate, (b) any open clarifying questions, and (c) the `G0` approval decision (`(Recommended) Approve & continue` | `Revise (specify changes)` | `Pause / Abort`) — **never** ask Borr to type approvals in chat:
 1. `hld` — **Phase 2: HLD & ADRs** (`G1`, Odin) *(default: ON for M/L, OFF for S)*
-2. `lld` — **Phase 3: LLD, Contract Ledger & Slice Plan** (`G2`, Loki) *(default: ON)*
+2. `lld` — **Phase 3: LLD, Contract Ledger & Slice Plan** (`G2`, Loki + Odin `G2` pattern audit on Tier `M`/`L`) *(default: ON)*
 3. `coding` — **Phase 4: Coding & Slice Unit Tests** (`G3.N`, Thor) *(default: ON)*
 4. `code-review` — **Phase 5: Code Review & QA** (`G4`, Loki + Odin) *(default: ON)*
 5. `coverage` — **Coverage Gate (`>=95%`)** (`G5`, Thor) *(default: ON)*
@@ -31,7 +31,7 @@ Execute **only steps present in `selected_flow`**; skip any deselected step (adv
 | SDLC Phase (Flow Key) | Precondition | Agent | Gate & Transition Rule |
 | :--- | :--- | :--- | :--- |
 | **Phase 2: System Architecture (HLD)** (`hld`) | `G0` approved | `odin` | Stop at **`G1`** (`hld.md`, `adr-*.md`). Skip if `hld` deselected. |
-| **Phase 3: Detailed Design (LLD)** (`lld`) | `G1` *(or `G0` if `hld` skipped)* | `loki` | Stop at **`G2`** (`lld.md`, `contract-ledger.md`, `development-plan.md`). Skip if `lld` deselected. |
+| **Phase 3: Detailed Design (LLD)** (`lld`) | `G1` *(or `G0` if `hld` skipped)* | `loki` *(-> `odin` on Tier `M`/`L`)* | `loki` drafts `lld.md`, `contract-ledger.md`, `development-plan.md`; on Tier `M`/`L` *(skip on Tier `S`)*, invoke `odin` for `G2` Pattern & YAGNI Audit (`PASS \| REVISE`; max **1** `loki` revision loop + log `ERR-N` on `REVISE`) before stopping at **`G2`** for Borr. Skip if `lld` deselected. |
 | **Phase 4: Implementation & Slice Tests** (`coding`) | `G2` *(or last approved `G0`/`G1`)* | `thor` | Invoke `thor` for **one `Feature N` at a time** (omit Bruno if `bruno` deselected). Stop at **`G3.N`**. Skip if `coding` deselected. |
 | **Phase 5: Code Review & QA** (`code-review`) | `G3.N` *(or last approved)* | `loki` -> `odin` | Sequential fresh-context delta reviews *(combined on Tier S)*. Max 1 `thor` fix round; escalate at **`G4`**. Skip if `code-review` deselected. |
 | **Phase 6: E2E Verification & Local Deploy** (`coverage`\|`bruno`\|`local-deploy`) | `G4` *(or last approved)* | `thor` | Run `.agents/scripts/run-e2e-flow.sh` passing `--skip-coverage`, `--skip-bruno`, and/or `--skip-deploy` for any deselected step + `changelist.md`. Stop at **`G5`**. Skip if all E2E/verify steps deselected. |

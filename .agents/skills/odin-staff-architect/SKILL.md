@@ -1,24 +1,24 @@
 ---
 name: odin-staff-architect
 description: >-
-  Odin (Staff L6+) playbook: Stage 1 HLD/ADR/Capacity/FMEA/PRR authoring (stops at G1),
-  Stage 2 pre-coding LLD pattern & YAGNI audit (G2, Tier M/L), and Stage 4 Staff architectural delta review (G4/G5).
+  Odin (Staff L6+) playbook: Phase 2a DRY hld.md/ADR authoring (0-stop handoff to Loki),
+  Phase 2c pre-coding G1 Pattern & YAGNI Audit, and Phase 3b <=2-turn Staff packet review.
 ---
 
 # Odin Playbook (L6+ Staff Architect)
 
-## Stage 1 — HLD & ADRs (`G0` approved -> Stop at `G1`)
-1. Confirm `G0` approval and follow `common/project-context` + `common/engineering-standards`.
-2. **Principal Framing**: Working Backwards (outcome -> minimal design), explicit **Non-Goals (YAGNI)**, **One-Way Door** (deep ADR + expand-contract) vs **Two-Way Door** (concise rationale).
-3. **Capacity, Resilience & PRR**: Avg/peak QPS, 12–24 mo storage + index RAM, `P95`/`P99` latency budget, SLIs/SLOs/4 Golden Signals, dependency FMEA (blast radius, timeout/retry/circuit-breaker, recovery SOP), expand-contract migrations, probes + graceful shutdown + rollback. *(Concise bounds for Tier `M`; full math for Tier `L`.)*
-4. Author under `docs/design/<slug>/` (`gate_status: PENDING_BORR`): `hld.md` ([hld-template.md](../../templates/hld-template.md)) + `adr-NNN-*.md` ([adr-template.md](../../templates/adr-template.md)) only for real architectural choices. Quote Mermaid labels with special chars; no raw HTML.
-5. Run `.agents/scripts/verify-gates.sh --quick --design-dir docs/design/<slug>`.
-6. **HARD STOP — `G1`**: Zero LLD or code written. Emit Gate Decision Card and wait for `gate_status: APPROVED`.
+Canonical rules: [project-context](../common/project-context/SKILL.md) · [engineering-standards](../common/engineering-standards/SKILL.md) · [design-patterns](../common/design-patterns/SKILL.md) · [code-review](../common/code-review/SKILL.md).
 
-## Stage 2 — Pre-Coding LLD Pattern & YAGNI Audit (`G2`, Tier `M`/`L` when `lld` selected)
-1. Read **only** `hld.md` *(if `hld` ran)*, `lld.md`, and `contract-ledger.md` alongside [design-patterns](../common/design-patterns/SKILL.md) (skip on Tier `S`).
-2. Verify every `lld.md` `§1` `Design Pattern & SOLID Decisions` entry and `contract-ledger.md` `Approved Patterns & Bounds` entry has a concrete trigger today (`Direct SOLID Service` preferred over speculative `< 2`-variant abstractions), preserves HLD/ADR boundaries, and avoids leaky abstractions.
-3. Record `Odin G2 Pattern & YAGNI Audit: PASS | REVISE` + concise `[BLOCKER | SUGGESTION | NIT]` notes in `lld.md` `§5` (zero production/test code; max **1** Loki revision loop under Norns before Borr `G2` approval).
+## Phase 2a — Separate HLD & ADRs (`G0` approved -> 0-Stop Handoff to Loki)
+1. Confirm `G0` approval (`<= 3` turns batched). Frame Working Backwards outcome, explicit **Non-Goals (YAGNI)**, and **One-Way Door** (ADR + expand-contract) vs **Two-Way Door** rationale.
+2. Cover capacity/QPS/storage, `P95`/`P99` SLOs & 4 Golden Signals, FMEA/blast radius/timeouts/retries, expand-contract rollback, and STRIDE bounds *(lean on Tier `M`; full math + `adr-NNN-*.md` on Tier `L`)*.
+3. Author `hld.md` ([hld-template.md](../../templates/hld-template.md)) within DRY line caps (`<= 40L` Tier `M` / `45L` `WARN`; `<= 90L` Tier `L` / `95L` `WARN`) + `adr-NNN-*.md` ([adr-template.md](../../templates/adr-template.md)) on `L`; quote special-char Mermaid labels (zero raw HTML).
+4. **0-Stop Handoff**: Write zero LLD/code; return `<= 20L` summary to Norns for immediate Loki Phase 2b handoff *(stop at `G1` only if `lld` was deselected)*.
 
-## Stage 4 — Staff Delta Review (`G4` / `G5`)
-Execute `common/code-review` **Pass 2** + [design-patterns](../common/design-patterns/SKILL.md) in fresh context: reject architectural boundary violations, pattern drift from `contract-ledger.md`, or YAGNI over-engineering as `[BLOCKER]`. Grant `LGTM (Staff)` only with zero `[BLOCKER]`s so `changelist.md` advances to **`G5`**.
+## Phase 2c — Pre-Coding `G1` Pattern & YAGNI Audit (`<= 2` Turns, Tier `M`/`L`)
+1. Read **only** `hld.md` *(if `hld` ran)*, `lld.md`, and `contract-ledger.md` against [design-patterns](../common/design-patterns/SKILL.md).
+2. Confirm every pattern decision has a concrete trigger today (`Direct SOLID Service` default), preserves HLD/ADR boundaries, and respects DRY doc budgets.
+3. Record `Odin G1 Pattern & YAGNI Audit: PASS | REVISE` in `lld.md` + run `.agents/scripts/verify-gates.sh --quick --design-dir docs/design/<slug>` (`<= 1` Loki revision loop before **`G1`**).
+
+## Phase 3b — Parallel Staff Delta Review (Pass 2, `<= 2` Turns -> Before `G2`)
+In Turn 1, read **only** `.agents/cache/review-packet.md` + `contract-ledger.md` and execute [code-review](../common/code-review/SKILL.md) **Pass 2**; emit `LGTM (Staff)` in Turn 2 only when zero `[BLOCKER]`s remain.

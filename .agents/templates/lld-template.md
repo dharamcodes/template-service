@@ -1,58 +1,45 @@
 ---
 feature: <slug>
 tier: M | L
-gate: G2
+gate: G1
 gate_status: PENDING_BORR
 approved_by: null
 base_sha: <git-sha>
 ---
-# LLD: [Feature / Module Name]
+# LLD: [Feature / Module Name] (`<= 100L` Target)
 
-- **Owner**: Loki (L5) | **Parents**: `hld.md`, `adr-*.md` | **Date**: `[YYYY-MM-DD]`
-- **Grounding**: Cite verified live symbols as `path:line`; mark new files/symbols `[NEW]`.
+> **DRY Rule**: Do **not** duplicate DTO fields, endpoint tables, error maps, or file allowlists owned by `contract-ledger.md` (`§2–§3`) (`DesignDocs` soft `WARN` > `110L`). Quote special-char Mermaid labels; zero raw HTML.
 
-## 1. Module, Package & SOLID Topology
-`[Real package paths only (YAGNI). Thin controllers, stateless constructor-injected services (Direct SOLID Service by default), strict compile-time mappers.]`
-```mermaid
-classDiagram
-    class ResourceController { +create(Req) Res }
-    class ResourceService { +create(Req) Res }
-    ResourceController --> ResourceService
-```
+- **Owner**: Loki (L5) | **Parents**: `hld.md` *(or `execution-log.md`)* | **Contracts**: `contract-ledger.md` (`§2–§3`) | **Date**: `[YYYY-MM-DD]`
+
+## 1. Module Topology & Pattern Decisions
+- **Component Responsibilities** (`path:line` or `[NEW]`): `[thin ingress, stateless constructor-injected service, repository/adapter seams referencing contract-ledger.md §2]`
 
 ### 1.1 Design Pattern & SOLID Decisions
-| Module / Seam | Chosen Pattern (or `Direct SOLID Service`) | SOLID Principle | Concrete Trigger / Seam | Why Not Simpler (YAGNI Check) |
+| Module / Seam | Chosen Pattern (or `Direct SOLID Service`) | SOLID | Concrete Trigger Today | Why Not Simpler (YAGNI Check) |
 | :--- | :--- | :--- | :--- | :--- |
-| `[pkg.ClassName]` | `[Direct SOLID Service \| Pattern]` | `[SRP, OCP, DIP]` | `[Concrete today trigger or N/A]` | `[Why no extra interface/pattern or why needed today]` |
+| `[pkg.ClassName]` | `[Direct SOLID Service \| Pattern]` | `[SRP, DIP]` | `[Today's seam or N/A]` | `[Why single concrete service suffices or why >=2 variants exist today]` |
 
-## 2. Schema & ESR Index Plan (Zero `COLLSCAN` / Zero `N+1`)
-- **Entity / Store**: `[collection/table, ID generator, audit fields, immutable views]`
-| Query Method | E -> S -> R Fields | Index Name | Unique |
-| :--- | :--- | :--- | :-: |
-| `[findBy...]` | `owner`(E), `name`(E) | `[uniq_owner_name]` | `true` |
-
-## 3. API Contracts, Bounds & Verbatim Error Map
-| Method | Path | Auth & BOLA | Request DTO | Success | Errors |
-| :--- | :--- | :--- | :--- | :-: | :--- |
-| `POST` | `/api/v1/[res]` | `[role+owner]` | `[Req]` | `201` | `400,401,403,409,500` |
-
-- **Immutable DTOs & Normalization**: `[record fields, @NotBlank/@Size/@Min/@Max/@Pattern, trim/Locale.ROOT/UTC, paging 1..100]`
-- **Verbatim Error Mapping**: `[400/401/403/404/409 -> exact ErrorType enum + message key]`
-
-## 4. Concurrency, Cache, Observability & Flows
-- **Concurrency/Idempotency**: `[stateless singletons, DB unique index -> 409 / CAS]` | **Cache**: `[maxSize+TTL or N/A]` | **Obs/Sec**: `[low-card metrics, CRLF-safe logs, BOLA helper]`
+## 2. Execution Flow & Interaction Mechanics
 ```mermaid
 sequenceDiagram
     autonumber
-    participant C as "Client"
-    participant S as "Controller/Service"
-    participant D as "Store"
-    C->>S: "Validated DTO"
-    S->>D: "IXSCAN / Atomic Write"
-    D-->>S: "Entity"
-    S-->>C: "Immutable DTO"
+    participant C as "Caller"
+    participant S as "Service"
+    participant D as "Store / Dependency"
+    C->>S: "Validated Input (contract-ledger §2)"
+    S->>D: "Atomic / ESR-Indexed Operation"
+    D-->>S: "Domain Result"
+    S-->>C: "Immutable Output"
 ```
 
-## 5. Gate G2 Sign-Off
-- **Odin G2 Pattern & YAGNI Audit** *(Tier `M`/`L`)*: `[PASS | REVISE — pattern validity, HLD boundary fit & YAGNI findings]`
-- [ ] `gate_status: APPROVED` (with `contract-ledger.md` & `development-plan.md`) — Notes: `[...]`
+## 3. Concurrency, Edge-Case & BVA Matrix
+- **Concurrency & State**: `[DB unique key -> 409 / CAS, bounded cache maxSize+TTL, CRLF-safe logs & low-card metrics]`
+
+| Boundary / Failure Scenario | Deterministic Behavior | Guard (`path:line` / Test) |
+| :--- | :--- | :--- |
+| `[null/blank, min-1..max+1, duplicate/409, BOLA 403]` | `[exact status/error or fallback]` | `[validator / unique index / guard clause]` |
+
+## 4. Gate G1 Sign-Off
+- **Odin G1 Pattern & YAGNI Audit** *(Tier `M`/`L`)*: `[PASS | REVISE — pattern triggers, HLD boundary fit & DRY budget check]`
+- [ ] `gate_status: APPROVED` (with `hld.md`, `contract-ledger.md` & `development-plan.md` at `G1`) — Notes: `[...]`

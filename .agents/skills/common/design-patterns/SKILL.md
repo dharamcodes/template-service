@@ -1,17 +1,17 @@
 ---
 name: design-patterns
 description: >-
-  Pragmatic GoF/enterprise design pattern selection matrix, SOLID mapping, YAGNI
-  anti-overengineering bounds, and minimal non-sloppy code rules for Loki, Odin, and Thor.
+  Canonical GoF/enterprise 8-pattern selection matrix, Direct SOLID Service default,
+  YAGNI anti-overengineering bounds, and IFoo/FooImpl anti-ceremony rules.
 ---
 
-# Common: Pragmatic Design Patterns, SOLID & Minimal Clean Code
+# Common: Pragmatic Design Patterns & YAGNI Bounds
 
-Deep Java/Spring idioms (on-demand only): [coding-standards.md](../../../references/coding-standards.md).
+Clean Code structural bounds (`<=30L`, `<=2` nesting, immutability, STRIDE, `>=95%` tests): [engineering-standards/SKILL.md](../engineering-standards/SKILL.md) · Deep idioms (on-demand): [coding-standards.md](../../../references/coding-standards.md).
 
-## 1. Default-to-Simplicity (YAGNI First)
-- **Default Shape (`Direct SOLID Service`)**: Thin ingress controller/handler + stateless constructor-injected service (`private final`) + immutable `record` DTOs + compile-time mapper/repository.
-- **Concrete Trigger Required**: Introduce an explicit pattern **only** when a concrete seam exists **today** (`>= 2` active variants, external SDK/wire mismatch, or composable cross-cutting concern). Speculative `"might need later"` extensibility is a **`[BLOCKER]`**.
+## 1. Default-to-Simplicity (`Direct SOLID Service`)
+- **Default Shape**: Thin ingress controller/handler + stateless constructor-injected service (`private final`) + immutable `record` DTOs + compile-time mapper/repository.
+- **Concrete Trigger Rule**: Introduce an explicit pattern **only** when a concrete seam exists **today** (`>= 2` active variants, external SDK/wire mismatch, or composable cross-cutting concern). Speculative `"might need later"` extensibility is a **`[BLOCKER]`**.
 
 ## 2. Pragmatic Pattern Decision Matrix (`8` Canonical Patterns)
 | Concrete Trigger (Today) | Pattern | SOLID | Minimal Clean Idiom | When NOT to Use (YAGNI `[BLOCKER]`) |
@@ -25,8 +25,7 @@ Deep Java/Spring idioms (on-demand only): [coding-standards.md](../../../referen
 | Persistence access or composable dynamic filter predicates | **Repository / Specification** | `DIP, ISP, SRP` | Declarative repository interface + ESR-indexed query / typed predicate builder | Pass-through wrapper class around an existing Spring repository |
 | Decoupling secondary side effects from core state mutation | **Observer / Domain Event** | `OCP, SRP, DIP` | Immutable event `record` + explicit listener boundary | Mandatory sequential step needing immediate inline return/rollback clarity |
 
-## 3. Anti-Sloppiness & Minimal Clean Code Checklist
+## 3. Pattern Fidelity & Anti-Ceremony Rules
 - **Locked Pattern Fidelity**: Implement **only** patterns justified in `lld.md` and locked in `contract-ledger.md` (or `Direct SOLID Service`); zero unapproved pattern invention during coding.
-- **Zero Speculative Ceremony**: Ban single-impl `IFoo`/`FooImpl` interfaces when only `1` implementation exists and no external/architectural port requires inversion.
-- **Zero Boilerplate & Dead Weight**: Ban pass-through delegate methods/wrappers, unused helpers/params/imports, commented-out code, boolean flag params, and mutable request state.
-- **Tight Structural Bounds**: Functions `<= 30` lines (single level of abstraction), nesting `<= 2` via guard clauses, `private final` constructor DI, immutable `record`s, exhaustive `enum switch` (no catch-all `default`), and `List.copyOf`/`Map.copyOf` returns (never `null` collections).
+- **Zero `IFoo`/`FooImpl` Ceremony**: Ban single-implementation `IFoo`/`FooImpl` interfaces unless an external or architectural boundary explicitly requires port inversion.
+- **Zero Pass-Through Wrappers**: Ban pure delegate wrapper classes/methods that add no domain invariant, translation, or policy.

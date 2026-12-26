@@ -4,6 +4,7 @@ tier: S | M | L
 orchestrator: norns
 selected_flow: [hld, lld, coding, code-review, coverage, bruno, local-deploy, git-commit-pr, retrospective]
 skipped_flow: []
+aux_model_opt_in: false
 run_status: IN_PROGRESS | COMPLETED | ABORTED
 janus_triggered: false
 ---
@@ -11,27 +12,24 @@ janus_triggered: false
 
 - **Started**: `[YYYY-MM-DD]` | **Base SHA**: `<git-sha>` | **Owner**: Norns (Orchestrator)
 - **Approved Flow (`G0`)**: `[comma-separated selected_flow]` | **Skipped**: `[None | comma-separated skipped_flow]`
+- **Model Policy (`G0`)**: `aux_model_opt_in: false` *(`inherit` locked for HLD/LLD/`G1` audit/coding/review; `flash` allowed only when `true` for cold scouting or CL/PR packaging)*
 
-## 1. Gate Progression Tracker
-| Gate | Flow Key | Owner | Status | Approved At / Notes |
+## 1. 4-Gate Progression Tracker (`G0–G3` + Conditional `G4`)
+| Gate | Flow Keys | Active Agents | Status | Approved At / Notes |
 | :-: | :--- | :--- | :---: | :--- |
-| `G0` | `planning` | Norns | `PENDING` | `[tier, scope, selected_flow]` |
-| `G1` | `hld` | Odin | `PENDING\|SKIPPED` | `[hld.md]` |
-| `G2` | `lld` | Loki | `PENDING\|SKIPPED` | `[lld.md, contract-ledger.md, development-plan.md]` |
-| `G3.1..N` | `coding` | Thor | `PENDING\|SKIPPED` | `[slices completed; bruno on/off]` |
-| `G4` | `code-review` | Loki + Odin | `PENDING\|SKIPPED` | `[review pass / blockers]` |
-| `G5` | `coverage\|bruno\|local-deploy` | Thor | `PENDING\|SKIPPED` | `[run-e2e-flow flags + changelist.md]` |
-| `G6` | `git-commit-pr` | Thor | `PENDING\|SKIPPED` | `[branch + local commits]` |
-| `G7` | `git-commit-pr` | Thor | `PENDING\|SKIPPED` | `[push / PR]` |
-| `G8` | `retrospective` | Janus | `PENDING\|SKIPPED` | `[agent-improvement-plan.md]` |
+| `G0` | `planning` | Norns | `PENDING` | `[tier, scope, selected_flow; <=15-line mini-spec on Tier S]` |
+| `G1` | `hld`, `lld` | Odin -> Loki -> Odin Audit | `PENDING\|SKIPPED` | `[hld.md -> 0-stop -> lld.md, contract-ledger.md, development-plan.md + Odin G1 audit]` |
+| `G2` | `coding`, `code-review`, `coverage`, `bruno`, `local-deploy` | Thor -> (Loki \|\| Odin) -> Thor | `PENDING\|SKIPPED` | `[warm F1..FN --slice + parallel review + run-e2e-flow.sh + changelist.md]` |
+| `G3` | `git-commit-pr` | Thor + Norns | `PENDING\|SKIPPED` | `[branch + exact staged files + commit/push/PR action]` |
+| `G4` | `retrospective` | Janus | `SKIPPED (0 errors)\|PENDING` | `[auto-skipped when ERR == 0; agent-improvement-plan.md only if ERR > 0]` |
 
 ## 2. Captured Errors, Blockers & Friction
-> Norns appends every tool failure, `verify-gates.sh` failure, gate rejection/revision loop, Stage 4 `[BLOCKER]`, scope/contract drift, or retry here for Janus retrospective analysis.
+> Norns appends every tool failure, `verify-gates.sh` failure, gate rejection/revision loop, `[BLOCKER]`, scope/contract drift, or retry here for conditional Janus `G4` analysis.
 
-| ID | Stage / Gate | Agent | Category | Symptom & Evidence (`file:line` / cmd output) | Resolution / Impact |
+| ID | Phase / Gate | Agent | Category | Symptom & Evidence (`file:line` / cmd output) | Resolution / Impact |
 | :-: | :-: | :--- | :--- | :--- | :--- |
-| `ERR-1` | `[Stage/Gate]` | `[odin\|loki\|thor\|norns]` | `[Skill\|Template\|Script\|Handoff\|Tooling]` | `[concise error/friction]` | `[how resolved + wasted turns/rework]` |
+| `ERR-1` | `[Phase/Gate]` | `[odin\|loki\|thor\|norns]` | `[Skill\|Template\|Script\|Handoff\|Tooling]` | `[concise error/friction]` | `[how resolved + wasted turns/rework]` |
 
-## 3. Janus Handoff Decision
-- **Errors / Friction Count**: `0` *(if > 0, Norns invokes Janus for Stage 6 -> Gate `G8`)*
+## 3. Conditional Janus `G4` Decision
+- **Errors / Friction Count**: `0` *(when `0`, `G4` is auto-skipped with `0` human stops; when `> 0` and `retrospective` selected, Norns invokes Janus -> Gate `G4`)*
 - **Improvement Plan**: `[None | docs/design/<slug>/agent-improvement-plan.md]`

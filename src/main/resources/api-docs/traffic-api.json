@@ -1,0 +1,1427 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Template Service Multi-Tenant Traffic Ticketing API",
+    "version": "1.0.0",
+    "description": "Multi-tenant traffic membership, reusable device rule engine, and violation ticketing API."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8081",
+      "description": "Local development environment"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Traffic Memberships",
+      "description": "Multi-tenant traffic membership bootstrap and isolation management"
+    },
+    {
+      "name": "Traffic Rules",
+      "description": "Reusable tenant-scoped traffic violation rule definitions"
+    },
+    {
+      "name": "Traffic Devices",
+      "description": "Roadside enforcement device registry and M:N rule bindings"
+    },
+    {
+      "name": "Traffic Violations & Tickets",
+      "description": "Multi-tenant violation telemetry evaluation and idempotent ticket issuance"
+    }
+  ],
+  "paths": {
+    "/api/v1/traffic/memberships": {
+      "post": {
+        "summary": "Create Tenant Membership",
+        "description": "Registers an active tenant membership for the specified username under the caller's X-Tenant-Id (requires APP_ADMIN or SUPER_USER).",
+        "operationId": "createTrafficMembership",
+        "tags": [
+          "Traffic Memberships"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantIdHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TenantMembershipRequest"
+              },
+              "example": {
+                "username": "officer1"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Tenant membership created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantMembershipResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing/invalid X-Tenant-Id header or request validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden: Insufficient role or caller lacks active membership in X-Tenant-Id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Membership already exists for (tenantId, username)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "summary": "List Tenant Memberships",
+        "description": "Lists memberships scoped to X-Tenant-Id with clamped pagination (requires APP_ADMIN or SUPER_USER).",
+        "operationId": "listTrafficMemberships",
+        "tags": [
+          "Traffic Memberships"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantIdHeader"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 0,
+              "minimum": 0
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 20,
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paged tenant memberships",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedTenantMembershipResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing or invalid X-Tenant-Id header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/traffic/memberships/{username}": {
+      "delete": {
+        "summary": "Deactivate Tenant Membership",
+        "description": "Soft-deactivates the tenant membership and immediately evicts the cached authorization entry (requires APP_ADMIN or SUPER_USER).",
+        "operationId": "deactivateTrafficMembership",
+        "tags": [
+          "Traffic Memberships"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantIdHeader"
+          },
+          {
+            "name": "username",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 64
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Tenant membership deactivated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantMembershipResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing or invalid X-Tenant-Id header or username",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Tenant membership not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/traffic/rules": {
+      "post": {
+        "summary": "Create Reusable Traffic Rule",
+        "description": "Creates a reusable speed-limit or red-light rule scoped to X-Tenant-Id (requires APP_MANAGER+).",
+        "operationId": "createTrafficRule",
+        "tags": [
+          "Traffic Rules"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantIdHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RuleRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Rule created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or threshold failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Rule code already exists in tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "summary": "List Reusable Traffic Rules",
+        "description": "Lists rules in X-Tenant-Id with optional active filter and clamped pagination (requires APP_USER+).",
+        "operationId": "listTrafficRules",
+        "tags": [
+          "Traffic Rules"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantIdHeader"
+          },
+          {
+            "name": "active",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 0
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paged rules",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedRuleResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/traffic/rules/{ruleCode}": {
+      "get": {
+        "summary": "Get Traffic Rule by Code",
+        "operationId": "getTrafficRule",
+        "tags": [
+          "Traffic Rules"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantIdHeader"
+          },
+          {
+            "name": "ruleCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Rule found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Rule not found in tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Update Reusable Traffic Rule",
+        "description": "Updates rule thresholds/status and evicts all bound devices from Caffeine cache (requires APP_MANAGER+).",
+        "operationId": "updateTrafficRule",
+        "tags": [
+          "Traffic Rules"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantIdHeader"
+          },
+          {
+            "name": "ruleCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RuleRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Rule updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or bound-currency mismatch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Rule not found in tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/traffic/devices": {
+      "post": {
+        "summary": "Register Traffic Device",
+        "description": "Registers an enforcement device with optional reusable rule bindings in X-Tenant-Id (requires APP_MANAGER+).",
+        "operationId": "createTrafficDevice",
+        "tags": [
+          "Traffic Devices"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantIdHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Device registered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Device code already exists in tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "summary": "List Traffic Devices",
+        "operationId": "listTrafficDevices",
+        "tags": [
+          "Traffic Devices"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantIdHeader"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 0
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paged devices",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedDeviceResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/traffic/devices/{deviceCode}": {
+      "get": {
+        "summary": "Get Traffic Device by Code",
+        "operationId": "getTrafficDevice",
+        "tags": [
+          "Traffic Devices"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantIdHeader"
+          },
+          {
+            "name": "deviceCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Device found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Device not found in tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Update Traffic Device Metadata and Status",
+        "operationId": "updateTrafficDevice",
+        "tags": [
+          "Traffic Devices"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantIdHeader"
+          },
+          {
+            "name": "deviceCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Device updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/traffic/devices/{deviceCode}/rules": {
+      "put": {
+        "summary": "Replace Device M:N Reusable Rule Bindings",
+        "description": "Replaces rule bindings for deviceCode within X-Tenant-Id (<= 32 rules, uniform ISO-4217 currency) and evicts device cache.",
+        "operationId": "bindTrafficDeviceRules",
+        "tags": [
+          "Traffic Devices"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantIdHeader"
+          },
+          {
+            "name": "deviceCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceRuleBindRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Bindings updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Exceeds 32 rules or mixed currency",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Device or any referenced rule not found in tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/traffic/violations": {
+      "post": {
+        "summary": "Ingest Violation Telemetry Event",
+        "description": "Evaluates active cached device rules against incoming telemetry and atomically issues an idempotent ticket on violation (requires APP_USER+).",
+        "operationId": "ingestTrafficViolation",
+        "tags": [
+          "Traffic Violations & Tickets"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantIdHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ViolationEventRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Telemetry evaluated (ticketIssued=true with ticket, or ticketIssued=false)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ViolationEvaluationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden or device is INACTIVE (E0034)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Device not found in tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Duplicate (tenantId, deviceCode, eventId) replay",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/traffic/tickets": {
+      "get": {
+        "summary": "List Issued Traffic Tickets",
+        "description": "Lists tickets in X-Tenant-Id ordered by occurredAt DESC with optional deviceCode filter (requires APP_USER+).",
+        "operationId": "listTrafficTickets",
+        "tags": [
+          "Traffic Violations & Tickets"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantIdHeader"
+          },
+          {
+            "name": "deviceCode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 0
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paged tickets",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedTicketResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/traffic/tickets/{ticketId}": {
+      "get": {
+        "summary": "Get Traffic Ticket by ID",
+        "operationId": "getTrafficTicket",
+        "tags": [
+          "Traffic Violations & Tickets"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantIdHeader"
+          },
+          {
+            "name": "ticketId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ticket found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ticket not found in tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppErrorModel"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "TenantIdHeader": {
+        "name": "X-Tenant-Id",
+        "in": "header",
+        "required": true,
+        "description": "Normalized tenant identifier matching ^[a-z0-9][a-z0-9_-]{1,62}$",
+        "schema": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 63,
+          "pattern": "^[a-z0-9][a-z0-9_-]{1,62}$"
+        },
+        "example": "metro-nyc"
+      }
+    },
+    "schemas": {
+      "TenantMembershipRequest": {
+        "type": "object",
+        "required": [
+          "username"
+        ],
+        "properties": {
+          "username": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 64,
+            "example": "officer1"
+          }
+        }
+      },
+      "TenantMembershipResponse": {
+        "type": "object",
+        "properties": {
+          "tenantId": {
+            "type": "string",
+            "example": "metro-nyc"
+          },
+          "username": {
+            "type": "string",
+            "example": "officer1"
+          },
+          "active": {
+            "type": "boolean",
+            "example": true
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-26T12:00:00Z"
+          }
+        }
+      },
+      "PagedTenantMembershipResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TenantMembershipResponse"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "example": 0
+          },
+          "size": {
+            "type": "integer",
+            "example": 20
+          },
+          "totalElements": {
+            "type": "integer",
+            "format": "int64",
+            "example": 1
+          },
+          "totalPages": {
+            "type": "integer",
+            "example": 1
+          }
+        }
+      },
+      "RuleType": {
+        "type": "string",
+        "enum": [
+          "SPEED_LIMIT",
+          "RED_LIGHT"
+        ]
+      },
+      "DeviceType": {
+        "type": "string",
+        "enum": [
+          "SPEED_CAMERA",
+          "RED_LIGHT_CAMERA",
+          "RADAR_SENSOR",
+          "MULTI_SENSOR"
+        ]
+      },
+      "DeviceStatus": {
+        "type": "string",
+        "enum": [
+          "ACTIVE",
+          "INACTIVE"
+        ]
+      },
+      "RuleRequest": {
+        "type": "object",
+        "required": [
+          "ruleCode",
+          "name",
+          "ruleType",
+          "fineAmount",
+          "currency"
+        ],
+        "properties": {
+          "ruleCode": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{1,62}$"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "ruleType": {
+            "$ref": "#/components/schemas/RuleType"
+          },
+          "maxSpeedKmh": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 300
+          },
+          "graceKmh": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 50
+          },
+          "minRedDurationMillis": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 60000
+          },
+          "fineAmount": {
+            "type": "number",
+            "minimum": 0.01
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Za-z]{3}$"
+          },
+          "active": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        }
+      },
+      "RuleResponse": {
+        "type": "object",
+        "properties": {
+          "tenantId": {
+            "type": "string"
+          },
+          "ruleCode": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "ruleType": {
+            "$ref": "#/components/schemas/RuleType"
+          },
+          "maxSpeedKmh": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "graceKmh": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "minRedDurationMillis": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "fineAmount": {
+            "type": "number"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "PagedRuleResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RuleResponse"
+            }
+          },
+          "page": {
+            "type": "integer"
+          },
+          "size": {
+            "type": "integer"
+          },
+          "totalElements": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalPages": {
+            "type": "integer"
+          }
+        }
+      },
+      "DeviceRequest": {
+        "type": "object",
+        "required": [
+          "deviceCode",
+          "deviceType",
+          "location"
+        ],
+        "properties": {
+          "deviceCode": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{1,62}$"
+          },
+          "deviceType": {
+            "$ref": "#/components/schemas/DeviceType"
+          },
+          "location": {
+            "type": "string",
+            "maxLength": 160
+          },
+          "status": {
+            "$ref": "#/components/schemas/DeviceStatus"
+          },
+          "boundRuleCodes": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "maxItems": 32,
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "DeviceRuleBindRequest": {
+        "type": "object",
+        "required": [
+          "ruleCodes"
+        ],
+        "properties": {
+          "ruleCodes": {
+            "type": "array",
+            "maxItems": 32,
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "DeviceResponse": {
+        "type": "object",
+        "properties": {
+          "tenantId": {
+            "type": "string"
+          },
+          "deviceCode": {
+            "type": "string"
+          },
+          "deviceType": {
+            "$ref": "#/components/schemas/DeviceType"
+          },
+          "location": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/DeviceStatus"
+          },
+          "boundRuleCodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "PagedDeviceResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeviceResponse"
+            }
+          },
+          "page": {
+            "type": "integer"
+          },
+          "size": {
+            "type": "integer"
+          },
+          "totalElements": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalPages": {
+            "type": "integer"
+          }
+        }
+      },
+      "SignalPhase": {
+        "type": "string",
+        "enum": [
+          "GREEN",
+          "YELLOW",
+          "RED"
+        ]
+      },
+      "ViolationEventRequest": {
+        "type": "object",
+        "required": [
+          "eventId",
+          "deviceCode",
+          "licensePlate",
+          "occurredAt"
+        ],
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "deviceCode": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{1,62}$"
+          },
+          "licensePlate": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9-]{2,16}$"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "observedSpeedKmh": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 400
+          },
+          "signalPhase": {
+            "$ref": "#/components/schemas/SignalPhase"
+          },
+          "redElapsedMillis": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 600000
+          }
+        }
+      },
+      "TriggeredRuleViolation": {
+        "type": "object",
+        "properties": {
+          "ruleCode": {
+            "type": "string"
+          },
+          "ruleName": {
+            "type": "string"
+          },
+          "ruleType": {
+            "$ref": "#/components/schemas/RuleType"
+          },
+          "fineAmount": {
+            "type": "number"
+          },
+          "detail": {
+            "type": "string"
+          }
+        }
+      },
+      "TicketResponse": {
+        "type": "object",
+        "properties": {
+          "ticketId": {
+            "type": "string"
+          },
+          "tenantId": {
+            "type": "string"
+          },
+          "deviceCode": {
+            "type": "string"
+          },
+          "eventId": {
+            "type": "string"
+          },
+          "licensePlate": {
+            "type": "string"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "totalFineAmount": {
+            "type": "number"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "violations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TriggeredRuleViolation"
+            }
+          },
+          "issuedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ViolationEvaluationResponse": {
+        "type": "object",
+        "properties": {
+          "ticketIssued": {
+            "type": "boolean"
+          },
+          "ticket": {
+            "$ref": "#/components/schemas/TicketResponse"
+          }
+        }
+      },
+      "PagedTicketResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TicketResponse"
+            }
+          },
+          "page": {
+            "type": "integer"
+          },
+          "size": {
+            "type": "integer"
+          },
+          "totalElements": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalPages": {
+            "type": "integer"
+          }
+        }
+      },
+      "AppErrorModel": {
+        "type": "object",
+        "properties": {
+          "errorCode": {
+            "type": "string",
+            "example": "E0001"
+          },
+          "message": {
+            "type": "string",
+            "example": "Invalid parameter."
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-26T12:00:00Z"
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    }
+  },
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ]
+}

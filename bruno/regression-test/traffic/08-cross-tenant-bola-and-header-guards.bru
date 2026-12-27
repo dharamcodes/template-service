@@ -1,0 +1,34 @@
+meta {
+  name: 08 - Cross-Tenant Ticket Access BOLA Guard Forbidden (403)
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{baseUrl}}/api/v1/traffic/tickets/{{trafficIssuedTicketId}}
+  body: none
+  auth: bearer
+}
+
+headers {
+  X-Tenant-Id: {{trafficTenantBeta}}
+}
+
+auth:bearer {
+  token: {{jwtToken}}
+}
+
+assert {
+  res.status: eq 403
+  res.body.errorCode: eq E0005
+  res.body.message: isString
+  res.body.timestamp: isString
+}
+
+tests {
+  const path = require('path');
+  const config = require(path.resolve(bru.cwd(), 'configuration.js'));
+  test("rejects cross-tenant ticket read by caller lacking membership in target X-Tenant-Id with 403 E0005", function() {
+    config.assertErrorResponse(expect, res, 403, "E0005");
+  });
+}

@@ -1,0 +1,50 @@
+meta {
+  name: 03 - Register Device and Bind Reusable Rule (200)
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/v1/traffic/devices
+  body: json
+  auth: bearer
+}
+
+headers {
+  X-Tenant-Id: {{trafficTenantAlpha}}
+}
+
+auth:bearer {
+  token: {{adminJwtToken}}
+}
+
+body:json {
+  {
+    "deviceCode": "{{trafficDeviceOne}}",
+    "deviceType": "SPEED_CAMERA",
+    "location": "North Corridor Mile 12",
+    "status": "ACTIVE",
+    "boundRuleCodes": [
+      "{{trafficRuleCode}}"
+    ]
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.tenantId: isString
+  res.body.deviceCode: isString
+  res.body.deviceType: eq SPEED_CAMERA
+  res.body.status: eq ACTIVE
+  res.body.boundRuleCodes: isArray
+}
+
+tests {
+  test("registers ACTIVE speed camera bound to reusable rule within tenant", function() {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body.tenantId).to.equal(bru.getVar("trafficTenantAlpha"));
+    expect(body.deviceCode).to.equal(bru.getVar("trafficDeviceOne"));
+    expect(body.boundRuleCodes).to.deep.equal([bru.getVar("trafficRuleCode")]);
+  });
+}

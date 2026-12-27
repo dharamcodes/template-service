@@ -1,0 +1,56 @@
+meta {
+  name: 01 - Bootstrap Tenants and Memberships (200)
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/v1/traffic/memberships
+  body: json
+  auth: bearer
+}
+
+headers {
+  X-Tenant-Id: {{trafficTenantAlpha}}
+}
+
+auth:bearer {
+  token: {{adminJwtToken}}
+}
+
+body:json {
+  {
+    "username": "{{primaryUser}}"
+  }
+}
+
+script:pre-request {
+  const suffix = String(Date.now()).slice(-8);
+  bru.setVar("trafficTenantAlpha", `metro-alpha-${suffix}`);
+  bru.setVar("trafficTenantBeta", `metro-beta-${suffix}`);
+  bru.setVar("trafficRuleCode", `SPEED-ZONE-${suffix}`);
+  bru.setVar("trafficDeviceOne", `CAM-NORTH-${suffix}`);
+  bru.setVar("trafficEventViolation", `EVT-VIOL-${suffix}`);
+  bru.setVar("trafficEventClean", `EVT-CLEAN-${suffix}`);
+}
+
+assert {
+  res.status: eq 200
+  res.body.tenantId: isString
+  res.body.username: isString
+  res.body.active: eq true
+  res.body.updatedAt: isString
+}
+
+tests {
+  const path = require('path');
+  const config = require(path.resolve(bru.cwd(), 'configuration.js'));
+  test("SUPER_USER bootstraps active tenant membership for primaryUser in isolated tenant", function() {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body.tenantId).to.equal(bru.getVar("trafficTenantAlpha"));
+    expect(body.username).to.equal(config.getShared(bru, "primaryUser"));
+    expect(body.active).to.equal(true);
+    expect(body.updatedAt).to.be.a('string').and.not.be.empty;
+  });
+}

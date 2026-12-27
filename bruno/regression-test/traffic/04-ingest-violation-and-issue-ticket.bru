@@ -1,0 +1,63 @@
+meta {
+  name: 04 - Ingest Violation Telemetry and Issue Ticket (200)
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/api/v1/traffic/violations
+  body: json
+  auth: bearer
+}
+
+headers {
+  X-Tenant-Id: {{trafficTenantAlpha}}
+}
+
+auth:bearer {
+  token: {{jwtToken}}
+}
+
+body:json {
+  {
+    "eventId": "{{trafficEventViolation}}",
+    "deviceCode": "{{trafficDeviceOne}}",
+    "licensePlate": "NY-8842",
+    "occurredAt": "2026-12-26T14:00:00Z",
+    "observedSpeedKmh": 72,
+    "signalPhase": "GREEN",
+    "redElapsedMillis": 0
+  }
+}
+
+script:post-response {
+  if (res.getStatus() === 200) {
+    const body = res.getBody();
+    if (body && body.ticket && body.ticket.ticketId) {
+      bru.setVar("trafficIssuedTicketId", body.ticket.ticketId);
+    }
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.ticketIssued: eq true
+  res.body.ticket.ticketId: isString
+  res.body.ticket.licensePlate: eq NY-8842
+  res.body.ticket.currency: eq USD
+}
+
+tests {
+  test("evaluates cached speed rule and issues persisted ticket for over-threshold telemetry", function() {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body.ticketIssued).to.equal(true);
+    expect(body.ticket.tenantId).to.equal(bru.getVar("trafficTenantAlpha"));
+    expect(body.ticket.deviceCode).to.equal(bru.getVar("trafficDeviceOne"));
+    expect(body.ticket.eventId).to.equal(bru.getVar("trafficEventViolation"));
+    expect(body.ticket.totalFineAmount).to.equal(150);
+    expect(body.ticket.violations).to.be.an('array').with.lengthOf(1);
+    expect(body.ticket.violations[0].ruleCode).to.equal(bru.getVar("trafficRuleCode"));
+    expect(bru.getVar("trafficIssuedTicketId")).to.equal(body.ticket.ticketId);
+  });
+}

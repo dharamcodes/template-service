@@ -30,13 +30,21 @@ class MongoIndexInitializerIntegrationTest extends BaseTestSetup {
     @DisplayName("Integration: Loads all YAML index definitions and creates them across MongoDB collections")
     void shouldLoadYamlDefinitionsAndCreateIndexesOnStartup() {
         assertThat(mongoIndexProps.isEnabled()).isTrue();
-        assertThat(mongoIndexProps.getDefinitions()).hasSize(5);
+        assertThat(mongoIndexProps.getDefinitions()).hasSize(13);
 
         assertIndexExists("accounts", "uniq_account_identifier", true);
         assertIndexExists("accounts", "uniq_account_active_email", true);
         assertIndexExists("identities", "uniq_auth_username", true);
         assertIndexExists("password_reset_tokens", "uniq_reset_token_hash", true);
         assertIndexExists("password_reset_tokens", "ttl_reset_token_expires_at", false);
+        assertIndexExists("tenant_memberships", "uniq_tenant_membership_user", true);
+        assertIndexExists("traffic_rules", "uniq_traffic_rule_tenant_code", true);
+        assertIndexExists("traffic_rules", "idx_traffic_rule_tenant_active_created", false);
+        assertIndexExists("traffic_devices", "uniq_traffic_device_tenant_code", true);
+        assertIndexExists("traffic_devices", "idx_traffic_device_tenant_bound_rules", false);
+        assertIndexExists("traffic_tickets", "uniq_ticket_tenant_device_event", true);
+        assertIndexExists("traffic_tickets", "idx_ticket_tenant_occurred", false);
+        assertIndexExists("traffic_tickets", "idx_ticket_tenant_device_occurred", false);
     }
 
     @Test

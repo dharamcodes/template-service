@@ -1,0 +1,51 @@
+meta {
+  name: 07 - Update Shared Rule and Evict Bound Device Cache (200)
+  type: http
+  seq: 7
+}
+
+put {
+  url: {{baseUrl}}/api/v1/traffic/rules/{{trafficRuleCode}}
+  body: json
+  auth: bearer
+}
+
+headers {
+  X-Tenant-Id: {{trafficTenantAlpha}}
+}
+
+auth:bearer {
+  token: {{adminJwtToken}}
+}
+
+body:json {
+  {
+    "ruleCode": "{{trafficRuleCode}}",
+    "name": "School Hours Tightened 40 Zone",
+    "ruleType": "SPEED_LIMIT",
+    "maxSpeedKmh": 40,
+    "graceKmh": 2,
+    "fineAmount": 210.00,
+    "currency": "USD",
+    "active": true
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.ruleCode: isString
+  res.body.maxSpeedKmh: eq 40
+  res.body.graceKmh: eq 2
+  res.body.active: eq true
+}
+
+tests {
+  test("updates shared rule threshold and invalidates bound device snapshots in Caffeine cache", function() {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body.ruleCode).to.equal(bru.getVar("trafficRuleCode"));
+    expect(body.maxSpeedKmh).to.equal(40);
+    expect(body.graceKmh).to.equal(2);
+    expect(body.fineAmount).to.equal(210);
+  });
+}

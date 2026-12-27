@@ -1,0 +1,46 @@
+meta {
+  name: 05 - Duplicate Violation Event Idempotency Conflict (409)
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/api/v1/traffic/violations
+  body: json
+  auth: bearer
+}
+
+headers {
+  X-Tenant-Id: {{trafficTenantAlpha}}
+}
+
+auth:bearer {
+  token: {{jwtToken}}
+}
+
+body:json {
+  {
+    "eventId": "{{trafficEventViolation}}",
+    "deviceCode": "{{trafficDeviceOne}}",
+    "licensePlate": "NY-8842",
+    "occurredAt": "2026-12-26T14:00:00Z",
+    "observedSpeedKmh": 72,
+    "signalPhase": "GREEN",
+    "redElapsedMillis": 0
+  }
+}
+
+assert {
+  res.status: eq 409
+  res.body.errorCode: eq E0006
+  res.body.message: isString
+  res.body.timestamp: isString
+}
+
+tests {
+  const path = require('path');
+  const config = require(path.resolve(bru.cwd(), 'configuration.js'));
+  test("rejects duplicate (tenantId, deviceCode, eventId) replay with 409 E0006", function() {
+    config.assertErrorResponse(expect, res, 409, "E0006");
+  });
+}

@@ -36,3 +36,73 @@ app:
           keys:
             - field: expiresAt
               direction: 1
+        - collection: tenant_memberships
+          name: uniq_tenant_membership_user
+          unique: true
+          keys:
+            - field: tenantId
+              direction: 1
+            - field: username
+              direction: 1
+        - collection: traffic_rules
+          name: uniq_traffic_rule_tenant_code
+          unique: true
+          keys:
+            - field: tenantId
+              direction: 1
+            - field: ruleCode
+              direction: 1
+        - collection: traffic_rules
+          name: idx_traffic_rule_tenant_active_created
+          unique: false
+          keys:
+            - field: tenantId
+              direction: 1
+            - field: active
+              direction: 1
+            - field: createdAt
+              direction: -1
+        - collection: traffic_devices
+          name: uniq_traffic_device_tenant_code
+          unique: true
+          keys:
+            - field: tenantId
+              direction: 1
+            - field: deviceCode
+              direction: 1
+        - collection: traffic_devices
+          name: idx_traffic_device_tenant_bound_rules
+          unique: false
+          keys:
+            - field: tenantId
+              direction: 1
+            - field: boundRuleIds
+              direction: 1
+        - collection: traffic_tickets
+          name: uniq_ticket_tenant_device_event
+          unique: true
+          keys:
+            - field: tenantId
+              direction: 1
+            - field: deviceCode
+              direction: 1
+            - field: eventId
+              direction: 1
+        - collection: traffic_tickets
+          name: idx_ticket_tenant_occurred
+          unique: false
+          keys:
+            - field: tenantId
+              direction: 1
+            - field: occurredAt
+              direction: -1
+        - collection: traffic_tickets
+          name: idx_ticket_tenant_device_occurred
+          unique: false
+          keys:
+            - field: tenantId
+              direction: 1
+            - field: deviceCode
+              direction: 1
+            - field: occurredAt
+              direction: -1

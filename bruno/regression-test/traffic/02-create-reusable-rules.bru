@@ -1,0 +1,54 @@
+meta {
+  name: 02 - Create Reusable Speed Rule (200)
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/v1/traffic/rules
+  body: json
+  auth: bearer
+}
+
+headers {
+  X-Tenant-Id: {{trafficTenantAlpha}}
+}
+
+auth:bearer {
+  token: {{adminJwtToken}}
+}
+
+body:json {
+  {
+    "ruleCode": "{{trafficRuleCode}}",
+    "name": "Arterial Speed 50 Zone",
+    "ruleType": "SPEED_LIMIT",
+    "maxSpeedKmh": 50,
+    "graceKmh": 5,
+    "fineAmount": 150.00,
+    "currency": "USD",
+    "active": true
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.tenantId: isString
+  res.body.ruleCode: isString
+  res.body.ruleType: eq SPEED_LIMIT
+  res.body.maxSpeedKmh: eq 50
+  res.body.graceKmh: eq 5
+  res.body.currency: eq USD
+  res.body.active: eq true
+}
+
+tests {
+  test("creates reusable tenant-scoped speed limit rule with normalized code", function() {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body.tenantId).to.equal(bru.getVar("trafficTenantAlpha"));
+    expect(body.ruleCode).to.equal(bru.getVar("trafficRuleCode"));
+    expect(body.fineAmount).to.equal(150);
+    expect(body.active).to.equal(true);
+  });
+}

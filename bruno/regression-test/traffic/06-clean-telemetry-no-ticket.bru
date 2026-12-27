@@ -1,0 +1,45 @@
+meta {
+  name: 06 - Clean Telemetry Within Grace Threshold Issues No Ticket (200)
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/api/v1/traffic/violations
+  body: json
+  auth: bearer
+}
+
+headers {
+  X-Tenant-Id: {{trafficTenantAlpha}}
+}
+
+auth:bearer {
+  token: {{jwtToken}}
+}
+
+body:json {
+  {
+    "eventId": "{{trafficEventClean}}",
+    "deviceCode": "{{trafficDeviceOne}}",
+    "licensePlate": "NY-1122",
+    "occurredAt": "2026-12-26T14:05:00Z",
+    "observedSpeedKmh": 55,
+    "signalPhase": "GREEN",
+    "redElapsedMillis": 0
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.ticketIssued: eq false
+}
+
+tests {
+  test("returns ticketIssued false and null ticket when speed is within maxSpeedKmh + graceKmh", function() {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body.ticketIssued).to.equal(false);
+    expect(body.ticket).to.equal(null);
+  });
+}

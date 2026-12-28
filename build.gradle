@@ -33,7 +33,7 @@ repositories {
 ext {
     springCloudVersion = '2026.0.1'
     jwtVersion = '0.13.0'
-    openApiVersion = '3.3.0'
+    openApiVersion = '3.3.1'
     mapstructVersion = '1.6.3'
     lombokMapstructVersion = '0.2.0'
 }

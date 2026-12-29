@@ -8,34 +8,29 @@ base_sha: <git-sha>
 ---
 # HLD: [Feature / System Name]
 
-- **Owner**: Odin (L6+) | **Date**: `[YYYY-MM-DD]` | **ADRs**: `[adr-001-*.md]`
-- **Working Backwards**: Problem -> Expected Outcome
+> **DRY Line Budget**: Tier `M` lean target `<= 40L` (`DesignDocs` soft `WARN` > `45L`) · Tier `L` full target `<= 90L` (`WARN` > `95L`). Quote special-char Mermaid labels; zero raw HTML.
+
+- **Owner**: Odin (L6+) | **Date**: `[YYYY-MM-DD]` | **ADRs**: `[adr-001-*.md | None (Two-Way Door)]`
+- **Working Backwards**: `[Problem -> Measurable Outcome]`
 - **Goals**: `[REQ-1..N]` | **Non-Goals (YAGNI)**: `[explicit exclusions]`
-- **Assumptions / Open Questions**: `[numbered list for G1]`
 
-## 1. Domain Model & Invariants
-- **Bounded Contexts / Aggregates** (`path:line` or `[NEW]`): `[...]`
-- **Invariants & Idempotency**: `[unique key/409, bounds, consistency model]`
-
-## 2. Architecture & Flow
+## 1. Architecture, Domain Boundaries & Invariants
+- **Modules / Aggregates** (`path:line` or `[NEW]`): `[...]`
+- **Invariants & Consistency**: `[idempotency/409, bounds, state transitions]`
 ```mermaid
-flowchart TD
+flowchart LR
     C["Client"] --> S["Service"] --> D[("Store")]
 ```
 
-## 3. Capacity, Latency & SLOs *(Full math for Tier L; concise bounds for Tier M)*
-- **Traffic / Storage / Index RAM**: `[QPS, 12-24 mo bytes]`
-- **P99 Budget & Caps**: `[auth+val+DB+ser <= target; page 1..100; cache max+TTL; timeouts]`
-- **SLIs / SLOs / 4 Golden Signals**: `[availability, P99, errors, saturation]`
+## 2. Capacity, Latency & SLOs *(Concise bounds on Tier M; full math on Tier L)*
+- **Traffic & Growth**: `[avg/peak QPS, 12-24 mo storage & index RAM]`
+- **Latency & Resource Caps**: `[P95/P99 budget; page 1..100; cache max+TTL; timeouts/retries]`
+- **SLIs / 4 Golden Signals**: `[availability, latency, error rate, saturation]`
 
-## 4. STRIDE & FMEA Matrix
-| Threat / Failure | Blast Radius | Signal | Mitigation / Recovery |
+## 3. STRIDE, FMEA & Rollback
+| Threat / Dependency Failure | Blast Radius | Signal | Mitigation / Rollback |
 | :--- | :--- | :--- | :--- |
-| `[S/T/R/I/D/E or dep failure]` | `[scope]` | `[metric/log]` | `[control/SOP]` |
+| `[S/T/R/I/D/E or dep outage]` | `[scope]` | `[metric/log]` | `[control, expand-contract / revert SOP]` |
 
-## 5. Alternatives, Rollout & Rollback
-- **Rejected Options**: `[A: why; B: why]`
-- **Expand-Contract / Probes / Rollback**: `[additive compat, health/metrics, revert steps]`
-
-## 6. Gate G1 Sign-Off
-- [ ] `gate_status: APPROVED` — Reviewer notes: `[...]`
+## 4. Gate G1 Sign-Off *(0-Stop Handoff Into Loki LLD -> Unified Borr G1 Approval)*
+- [ ] `gate_status: APPROVED` (with `lld.md`, `contract-ledger.md` & `development-plan.md` at `G1`) — Notes: `[...]`

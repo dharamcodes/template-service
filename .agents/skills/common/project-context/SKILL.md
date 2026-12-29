@@ -1,19 +1,21 @@
 ---
 name: project-context
 description: >-
-  Common Step 0 cached discovery, symbol grounding, and standard Gate Decision Card
-  format shared across all agents.
+  Common Step 0 cached discovery (with Exemplar Anchors), symbol grounding, mandatory
+  turn-budgeted batching protocol, and <=12-line Gate Decision Card template.
 ---
 
-# Common: Project Context & Gate Contract
+# Common: Project Context, Batching Protocol & Gate Decision Card
 
-1. **Reuse Snapshot**: Read `.agents/cache/repo-snapshot.md` (`<= 60` lines). Run `.agents/scripts/verify-gates.sh --init-snapshot` only if missing or `Snapshot: STALE`.
-2. **Ground Symbols**: Cite verified `path:line` or `[NEW]` for every symbol you design, edit, or review; never invent packages, error codes, or deps (YAGNI). On ambiguity, stop and call `ask_question`.
-3. **Standard `<= 12`-Line Gate Decision Card + Interactive Approval Form** (used at every selected `G0–G8` stop):
+1. **Reuse Step 0 Snapshot & Exemplar Anchors**: Read `.agents/cache/repo-snapshot.md` (`<= 58L`, including `Exemplar Anchors` for `controller, service, dto, repo, test`). Run `.agents/scripts/verify-gates.sh --init-snapshot` **only** if missing or `Snapshot: STALE`; follow Exemplar Anchors instead of exploratory repo grep.
+2. **Ground Symbols**: Cite verified `path:line` or `[NEW]` for every symbol designed, edited, or reviewed; never invent packages, error codes, or deps (YAGNI). On ambiguity, stop and call `ask_question`.
+3. **Mandatory Turn-Budgeted Batching Protocol**:
+   - Batch independent `read_file` calls in **Turn 1** and independent `edit_file`/`write_file` calls in **Turn 2**; line-range files `> 150L`; never re-read unchanged files in context.
+   - **Loki Phase 2b LLD (`<= 3` turns)**: Turn 1 parallel read (`repo-snapshot.md`, `execution-log.md`, `hld.md`, templates/exemplars) -> Turn 2 parallel write (`lld.md`, `contract-ledger.md`, `development-plan.md`) -> Turn 3 `--quick`.
+   - **Thor Phase 3a Slice (`<= 3` turns/slice)**: Turn 1 parallel read (`repo-snapshot.md + execution-log.md + contract-ledger.md + development-plan.md` + slice target files **only**; skip `hld.md`/`lld.md`) -> Turn 2 parallel write/edit slice + tick `[x]` -> Turn 3 `--slice [--test-filter <Pattern>]`.
+   - **Loki / Odin Phase 3b Review (`<= 2` turns)**: Turn 1 parallel read (`.agents/cache/review-packet.md + contract-ledger.md` **only**) -> Turn 2 emit verdict (targeted file read only if a hunk requires surrounding context).
+4. **Standard `<= 12`-Line Gate Decision Card**:
    - **Artifact**: clickable link(s) | **Status**: `gate_status: PENDING_BORR` | **Tier**: `S|M|L`
-   - **Selected Flow** *(required at `G0`)*: list all default steps with `[x]` / `[ ]` so Borr approves what runs and what is skipped
-   - **Summary (`<= 3` bullets)** · **verify-gates**: compact 1-line summary · **Risks/Deviations**: `None | item`
-   - **Interactive Form (`ask_question` — Mandatory)**: Norns (or the active main agent) MUST invoke `ask_question` with selectable options instead of asking Borr to type in chat:
-     - **`G0`**: multi-select flow steps (`is_multi_select: true`) + open questions (if any) + approval (`(Recommended) Approve & continue` | `Revise (specify changes)` | `Pause / Abort`)
-     - **`G1–G7`**: `(Recommended) Approve & continue` | `Revise (specify changes)` | `Pause / Abort`
-     - **`G8`**: `(Recommended) Accept all IMPs` | `Accept selected IMP-IDs` | `Revise plan` | `Decline & close`
+   - **Selected Flow** *(at `G0`)*: `[x]`/`[ ]` across the 9 steps + `aux_model_opt_in` (`false` default) + `<= 15L` mini-spec on Tier `S`
+   - **Summary (`<= 3` bullets)** · **verify-gates**: 1-line status · **Risks/Deviations**: `None | item`
+   - **Interactive Approval (`ask_question` mandatory)**: Invoke `ask_question` using the exact per-gate options in [norns-orchestrator/SKILL.md](../../norns-orchestrator/SKILL.md) (never ask Borr to type approvals).

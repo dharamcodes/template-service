@@ -8,27 +8,34 @@ set -euo pipefail
 MODE="quick"
 DESIGN_DIR=""
 DIFF_BASE="HEAD"
+TEST_FILTER=""
 SKIP_COVERAGE=false
 SKIP_BRUNO=false
 SKIP_DEPLOY=false
+FORCE_RUN=false
 REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 CACHE_DIR="${REPO_ROOT}/.agents/cache"
 SNAPSHOT_FILE="${CACHE_DIR}/repo-snapshot.md"
+REVIEW_PACKET_FILE="${CACHE_DIR}/review-packet.md"
+LAST_VERIFIED_FILE="${CACHE_DIR}/last-verified.env"
 GATES_ENV="${REPO_ROOT}/.agents/project-gates.env"
 
 usage() {
     cat <<'EOF'
-Usage: verify-gates.sh [--quick | --slice | --full | --release | --init-snapshot] [--design-dir DIR] [--base REF] [--skip-coverage] [--skip-bruno] [--skip-deploy]
-  --quick         Read-only hygiene, snapshot, JSON/dup-key, 3-way parity, diff-lint, agent config & gate YAML checks (default)
-  --slice         --quick + stack formatter/test check (parses existing/new coverage XML)
-  --full          --slice + full coverage gate (+ Bruno CI regression if configured)
-  --release       End-of-flow runner (run-e2e-flow.sh): --full + local full-stack deploy + Bruno deploy + teardown
-  --init-snapshot Generate/refresh gitignored .agents/cache/repo-snapshot.md (<= 60 lines)
-  --design-dir    Validate gate_status YAML frontmatter & Mermaid HTML safety in DIR
-  --base          Git ref for diff-based security/hygiene scan (default: HEAD)
-  --skip-coverage Skip coverage gate (when deselected by Borr at G0)
-  --skip-bruno    Skip Bruno regression checks (when deselected by Borr at G0)
-  --skip-deploy   Skip local full-stack deploy in --release mode (when deselected by Borr at G0)
+Usage: verify-gates.sh [--quick | --slice | --full | --release | --init-snapshot | --prepare-review] [--test-filter PATTERN] [--force] [--design-dir DIR] [--base REF] [--skip-coverage] [--skip-bruno] [--skip-deploy]
+  --quick          Read-only hygiene, snapshot, JSON/dup-key, 3-way parity, diff-lint, agent config & gate YAML checks (default)
+  --slice          --quick + stack formatter/test check (reuses .agents/cache/last-verified.env on unchanged tree)
+  --test-filter    Run targeted test PATTERN in --slice mode (logs TestFilter.log, <= 15L stdout, preserves TEST_HASH)
+  --prepare-review Write bounded .agents/cache/review-packet.md (<= 5L stdout) for Phase 3b delta review
+  --full           --slice + full coverage gate (+ Bruno CI regression if configured)
+  --release        End-of-flow runner (run-e2e-flow.sh): --full + local full-stack deploy + Bruno deploy + teardown
+  --init-snapshot  Generate/refresh gitignored .agents/cache/repo-snapshot.md (<= 58 lines, with Exemplar Anchors)
+  --force          Bypass .agents/cache/last-verified.env tree-hash step cache and run cold checks
+  --design-dir     Validate gate_status YAML frontmatter, Mermaid HTML safety & soft doc line budgets in DIR
+  --base           Git ref for diff-based security/hygiene scan or --prepare-review packet (default: HEAD)
+  --skip-coverage  Skip coverage gate (when deselected by Borr at G0)
+  --skip-bruno     Skip Bruno regression checks (when deselected by Borr at G0)
+  --skip-deploy    Skip local full-stack deploy in --release mode (when deselected by Borr at G0)
 EOF
 }
 
@@ -39,8 +46,17 @@ while [[ $# -gt 0 ]]; do
         --full) MODE="full"; shift ;;
         --release) MODE="release"; shift ;;
         --init-snapshot) MODE="init-snapshot"; shift ;;
-        --design-dir) DESIGN_DIR="${2:-}"; shift 2 ;;
-        --base) DIFF_BASE="${2:-HEAD}"; shift 2 ;;
+        --prepare-review) MODE="prepare-review"; shift ;;
+        --test-filter)
+            [[ $# -ge 2 && -n "${2:-}" ]] || { echo "ERROR: --test-filter requires PATTERN" >&2; exit 2; }
+            TEST_FILTER="${2}"; shift 2 ;;
+        --force) FORCE_RUN=true; shift ;;
+        --design-dir)
+            [[ $# -ge 2 ]] || { echo "ERROR: --design-dir requires DIR" >&2; exit 2; }
+            DESIGN_DIR="${2:-}"; shift 2 ;;
+        --base)
+            [[ $# -ge 2 ]] || { echo "ERROR: --base requires REF" >&2; exit 2; }
+            DIFF_BASE="${2:-HEAD}"; shift 2 ;;
         --skip-coverage) SKIP_COVERAGE=true; shift ;;
         --skip-bruno) SKIP_BRUNO=true; shift ;;
         --skip-deploy) SKIP_DEPLOY=true; shift ;;
@@ -48,6 +64,20 @@ while [[ $# -gt 0 ]]; do
         *) echo "ERROR: unknown argument: $1" >&2; usage >&2; exit 2 ;;
     esac
 done
+
+validate_test_filter() {
+    [[ -z "${TEST_FILTER}" ]] && return 0
+    if [[ "${MODE}" != "slice" ]]; then
+        echo "ERROR: --test-filter is only valid with --slice (mode=${MODE})" >&2
+        exit 2
+    fi
+    local filter_re='^[A-Za-z0-9_.*$#:-]+$'
+    if ! [[ "${TEST_FILTER}" =~ ${filter_re} ]]; then
+        echo "ERROR: invalid --test-filter pattern '${TEST_FILTER}'" >&2
+        exit 2
+    fi
+}
+validate_test_filter
 
 cd "${REPO_ROOT}"
 
@@ -58,11 +88,9 @@ if [[ -f "${GATES_ENV}" ]]; then
 fi
 
 # Auto-detect JAVA_HOME for non-interactive shells (e.g., SDKMAN lazy-loaded in ~/.zshrc)
-if [[ -z "${JAVA_HOME:-}" ]] && ! java -version >/dev/null 2>&1; then
-    if [[ -x "${HOME}/.sdkman/candidates/java/current/bin/java" ]]; then
-        export JAVA_HOME="${HOME}/.sdkman/candidates/java/current"
-        export PATH="${JAVA_HOME}/bin:${PATH}"
-    fi
+if [[ -z "${JAVA_HOME:-}" && -x "${HOME}/.sdkman/candidates/java/current/bin/java" ]]; then
+    export JAVA_HOME="${HOME}/.sdkman/candidates/java/current"
+    export PATH="${JAVA_HOME}/bin:${PATH}"
 fi
 
 detect_stack() {
@@ -171,8 +199,34 @@ for root in ["src/main/java", "src/main/kotlin", "src", "app", "pkg", "cmd", "in
             if depth >= 5:
                 subdirs[:] = []
         if dirs:
-            pkg_roots = sorted(set(dirs))[:16]
+            pkg_roots = sorted(set(dirs))[:10]
             break
+
+def exemplar_header(path):
+    try:
+        for raw in open(path, encoding="utf-8", errors="ignore"):
+            s = raw.strip()
+            if not s or s.startswith(("//", "/*", "*", "#", "package ", "import ")):
+                continue
+            if re.search(r"\b(class|record|interface|enum|def|func|type|struct)\b", s):
+                return re.sub(r"\s*\{.*$", "", s).replace("`", "'")[:88].strip()
+    except Exception:
+        pass
+    return ""
+
+exemplar_specs = [
+    ("controller", ["src/main/**/*Controller.*", "src/**/*controller*.*", "app/**/*router*.*", "cmd/**/*.go"]),
+    ("service", ["src/main/**/*Service.*", "src/**/*service*.*", "internal/**/*service*.*"]),
+    ("dto", ["src/main/**/dto/**/*.*", "src/main/**/model/**/*Request*.*", "src/main/**/model/**/*Response*.*", "src/**/*dto*.*", "src/**/*schema*.*"]),
+    ("repo", ["src/main/**/*Repository.*", "src/main/**/*Dao.*", "src/**/*repo*.*"]),
+    ("test", ["src/test/**/*Test.*", "src/test/**/*Tests.*", "tests/**/test_*.*", "**/*_test.go", "src/**/*.spec.*"]),
+]
+exemplars = []
+for role, pats in exemplar_specs:
+    hit = next((p for p in find_matches(pats, 4) if os.path.isfile(p)), "")
+    if hit:
+        hdr = exemplar_header(hit)
+        exemplars.append(f"{role}: `{hit}`" + (f" (`{hdr}`)" if hdr else ""))
 
 # Key governance facts discovered dynamically
 error_files = find_matches(["src/main/**/ErrorType*", "src/main/**/*ExceptionAdvice*", "src/main/**/*ExceptionHandler*", "src/main/**/errors.*"], 4)
@@ -227,12 +281,21 @@ lines = [
     f"- **Test Harness**: `{', '.join(test_bases) or 'none'}`",
     f"- **CI Workflows**: `{', '.join(ci_workflows) or 'none'}`",
     f"- **Dirty Files at Snapshot**: `{', '.join(d.strip() for d in dirty[:8]) or 'clean'}`",
-    "- **Source Packages (capped)**:",
 ]
+if exemplars:
+    lines.append("- **Exemplar Anchors**:")
+    for ex in exemplars:
+        lines.append(f"  - {ex}")
+else:
+    lines.append("- **Exemplar Anchors**: `none`")
+lines.append("- **Source Packages (capped)**:")
 for p in pkg_roots:
     lines.append(f"  - `{p}`")
 
-lines = lines[:58]
+lines = [
+    re.sub(r"^\t+", lambda m: "    " * len(m.group(0)), ln.rstrip(" \t\r"))
+    for ln in "\n".join(lines).splitlines()[:58]
+]
 with open(out_path, "w", encoding="utf-8") as out:
     out.write("\n".join(lines) + "\n")
 print(f"SNAPSHOT OK: {out_path} ({len(lines)} lines, head={head_sha}, hash={m_hash})")
@@ -392,22 +455,42 @@ if os.path.isfile(jacoco_xml):
 else:
     add("CoverageXML", "SKIP", "not generated yet")
 
-# 7. Design Gate Frontmatter & Mermaid HTML Check
+# 7. Design Gate Frontmatter, Mermaid HTML & Soft Line-Budget Check
 if design_dir and os.path.isdir(design_dir):
-    bad_html, pending = [], []
+    bad_html, pending, over_budget = [], [], []
+    exec_tier = "M"
+    elog = os.path.join(design_dir, "execution-log.md")
+    if os.path.isfile(elog):
+        etm = re.search(r"^tier:\s*([SML])\b", open(elog, encoding="utf-8", errors="ignore").read(), re.M)
+        if etm:
+            exec_tier = etm.group(1)
     for mf in sorted(glob.glob(os.path.join(design_dir, "*.md"))):
+        bname = os.path.basename(mf)
         txt = open(mf, encoding="utf-8").read()
         gm = re.search(r"^gate_status:\s*(\S+)", txt, re.M)
         if gm and gm.group(1) != "APPROVED":
-            pending.append(f"{os.path.basename(mf)}={gm.group(1)}")
+            pending.append(f"{bname}={gm.group(1)}")
+        dtm = re.search(r"^tier:\s*([SML])\b", txt, re.M)
+        doc_tier = dtm.group(1) if dtm else exec_tier
+        caps = {
+            "hld.md": 45 if doc_tier == "M" else 95,
+            "lld.md": 110,
+            "contract-ledger.md": 85,
+            "development-plan.md": 55,
+        }
+        line_cnt = len(txt.splitlines())
+        if bname in caps and line_cnt > caps[bname]:
+            over_budget.append(f"{bname}={line_cnt}L>{caps[bname]}L")
         for block in re.findall(r"```mermaid(.*?)```", txt, re.S):
             if re.search(r"</?(br|b|i|div|span|p)\b", block, re.I):
-                bad_html.append(os.path.basename(mf))
+                bad_html.append(bname)
+    note = f"pending={', '.join(pending)}" if pending else "all APPROVED"
     if bad_html:
-        add("DesignDocs", "FAIL", f"raw HTML in Mermaid: {', '.join(set(bad_html))}")
+        add("DesignDocs", "FAIL", f"raw HTML in Mermaid: {', '.join(sorted(set(bad_html)))}")
+    elif over_budget:
+        add("DesignDocs", "WARN", f"soft line cap exceeded ({', '.join(over_budget)}); {note}")
     else:
-        note = f"pending={', '.join(pending)}" if pending else "all APPROVED"
-        add("DesignDocs", "PASS", f"Mermaid clean; {note}")
+        add("DesignDocs", "PASS", f"Mermaid & line caps clean; {note}")
 else:
     add("DesignDocs", "SKIP", "no --design-dir passed")
 
@@ -451,12 +534,188 @@ sys.exit(1 if fails else 0)
 PY
 }
 
+compute_worktree_hash() {
+    python3 - "${REPO_ROOT}" "${CACHE_DIR}" <<'PY'
+import hashlib, os, subprocess, sys
+repo_root, cache_dir = sys.argv[1], os.path.realpath(sys.argv[2])
+def git_bytes(*args):
+    r = subprocess.run(["git", "-c", "color.ui=false", *args], cwd=repo_root, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    return r.stdout if r.returncode == 0 else b""
+head = git_bytes("rev-parse", "HEAD").strip() or b"no-git"
+diff = git_bytes("diff", "--no-ext-diff", "--binary", "HEAD") if head != b"no-git" else b""
+h = hashlib.sha256(b"HEAD:" + head + b"\0DIFF:" + diff + b"\0UNTRACKED:")
+for raw in sorted(p for p in git_bytes("ls-files", "--others", "--exclude-standard", "-z").split(b"\0") if p):
+    rel = raw.decode("utf-8", "surrogateescape")
+    full = os.path.join(repo_root, rel)
+    real = os.path.realpath(full)
+    if rel == ".agents/cache" or rel.startswith(".agents/cache/") or real == cache_dir or real.startswith(cache_dir + os.sep):
+        continue
+    data = os.readlink(full).encode("utf-8", "surrogateescape") if os.path.islink(full) else (open(full, "rb").read() if os.path.isfile(full) else b"")
+    h.update(raw + b"\0" + str(len(data)).encode("ascii") + b"\0" + data)
+print(h.hexdigest())
+PY
+}
+
+read_cached_hash() {
+    local key="${1:-}" line val=""
+    [[ -f "${LAST_VERIFIED_FILE}" && -n "${key}" ]] || return 0
+    while IFS= read -r line || [[ -n "${line}" ]]; do
+        case "${line}" in
+            "${key}="*) val="${line#*=}"; val="${val%$'\r'}" ;;
+        esac
+    done < "${LAST_VERIFIED_FILE}"
+    printf '%s' "${val}"
+}
+
+write_cached_hash() {
+    local target_key="${1:-}" target_hash="${2:-}"
+    local fmt_h test_h cov_h bruno_h tmp_file="${LAST_VERIFIED_FILE}.tmp.$$"
+    mkdir -p "${CACHE_DIR}"
+    fmt_h="$(read_cached_hash "FORMAT_HASH")"
+    test_h="$(read_cached_hash "TEST_HASH")"
+    cov_h="$(read_cached_hash "COVERAGE_HASH")"
+    bruno_h="$(read_cached_hash "BRUNO_CI_HASH")"
+    case "${target_key}" in
+        FORMAT_HASH) fmt_h="${target_hash}" ;;
+        TEST_HASH) test_h="${target_hash}" ;;
+        COVERAGE_HASH) cov_h="${target_hash}" ;;
+        BRUNO_CI_HASH) bruno_h="${target_hash}" ;;
+        *) return 0 ;;
+    esac
+    {
+        if [[ -n "${fmt_h}" ]]; then printf 'FORMAT_HASH=%s\n' "${fmt_h}"; fi
+        if [[ -n "${test_h}" ]]; then printf 'TEST_HASH=%s\n' "${test_h}"; fi
+        if [[ -n "${cov_h}" ]]; then printf 'COVERAGE_HASH=%s\n' "${cov_h}"; fi
+        if [[ -n "${bruno_h}" ]]; then printf 'BRUNO_CI_HASH=%s\n' "${bruno_h}"; fi
+        printf 'UPDATED_AT=%s\n' "$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
+    } > "${tmp_file}"
+    mv -f "${tmp_file}" "${LAST_VERIFIED_FILE}"
+}
+
+if [[ "${MODE}" == "prepare-review" ]]; then
+    mkdir -p "${CACHE_DIR}"
+    QUICK_RC=0
+    QUICK_OUT="$(run_quick_checks 2>&1)" || QUICK_RC=$?
+    python3 - "${REVIEW_PACKET_FILE}" "${CURR_HEAD}" "${DIFF_BASE}" "${DESIGN_DIR}" "${CACHE_DIR}" "${QUICK_OUT}" <<'PY'
+import datetime, os, re, subprocess, sys
+
+out_path, curr_head, diff_base, design_dir, cache_dir, quick_out = sys.argv[1:7]
+real_cache = os.path.realpath(cache_dir)
+ts = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+lock_names = {"package-lock.json", "yarn.lock", "pnpm-lock.yaml", "poetry.lock", "Cargo.lock", "go.sum", "gradle.lockfile"}
+bin_exts = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".pdf", ".jar", ".class", ".zip", ".gz", ".tar"}
+
+def is_excluded(rel):
+    rel = rel.strip().lstrip("./")
+    if not rel or rel == ".agents/cache" or rel.startswith(".agents/cache/"):
+        return True
+    full_real = os.path.realpath(rel)
+    if full_real == real_cache or full_real.startswith(real_cache + os.sep):
+        return True
+    base = os.path.basename(rel)
+    if base in lock_names or base.endswith((".lock", "-lock.json", "-lock.yaml")):
+        return True
+    return os.path.splitext(base.lower())[1] in bin_exts
+
+def git_text(*args):
+    r = subprocess.run(["git", "-c", "color.ui=false", *args], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, errors="replace")
+    return r.stdout if r.returncode == 0 else ""
+
+status_raw = [ln for ln in git_text("status", "--short").splitlines() if ln.strip()]
+status_kept = [ln for ln in status_raw if not is_excluded(ln[3:].split(" -> ")[-1])]
+stat_out = git_text("diff", "--no-color", "--stat", diff_base).strip()
+
+diff_chunks = []
+curr_chunk, keep_chunk = [], False
+for ln in git_text("diff", "--no-color", "--unified=3", diff_base).splitlines():
+    if ln.startswith("diff --git "):
+        if curr_chunk and keep_chunk:
+            diff_chunks.extend(curr_chunk)
+        curr_chunk = [ln]
+        m = re.match(r"^diff --git a/(.+?) b/(.+)$", ln)
+        keep_chunk = bool(m and not is_excluded(m.group(2)))
+    elif curr_chunk:
+        curr_chunk.append(ln)
+if curr_chunk and keep_chunk:
+    diff_chunks.extend(curr_chunk)
+
+untracked_raw = subprocess.run(["git", "ls-files", "--others", "--exclude-standard", "-z"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL).stdout
+for raw in sorted(p for p in untracked_raw.split(b"\0") if p):
+    rel = raw.decode("utf-8", "replace")
+    if is_excluded(rel) or not os.path.isfile(rel):
+        continue
+    data = open(rel, "rb").read()
+    if b"\0" in data[:4096]:
+        continue
+    u_lines = data.decode("utf-8", "replace").splitlines()
+    diff_chunks.extend([f"diff --git a/{rel} b/{rel}", "new file (untracked)", "--- /dev/null", f"+++ b/{rel}", f"@@ -0,0 +1,{len(u_lines)} @@"])
+    diff_chunks.extend(f"+{u}" for u in u_lines)
+
+total_diff = len(diff_chunks)
+shown_diff = diff_chunks[:600]
+diff_status = "EMPTY_DIFF" if total_diff == 0 else ("TRUNCATED" if total_diff > 600 else "COMPLETE")
+
+pkt = [
+    "---",
+    f"generated_at: {ts}",
+    f"head_sha: {curr_head}",
+    f"diff_base: {diff_base}",
+    f"design_dir: {design_dir or 'none'}",
+    f"diff_status: {diff_status}",
+    f"diff_lines: {len(shown_diff)}/{total_diff}",
+    "---",
+    f"# Phase 3b Review Packet (`{diff_base}` -> working tree @ `{curr_head}`)",
+    "",
+    "## 1. Quick Gates Summary",
+    "```text",
+    quick_out.strip(),
+    "```",
+    "",
+    f"## 2. Dirty & Untracked Files ({len(status_kept)})",
+    "```text",
+    "\n".join(status_kept) if status_kept else "clean",
+    "```",
+    "",
+    "## 3. Diff Stat",
+    "```text",
+    stat_out if stat_out else "(no tracked diff against base)",
+    "```",
+    "",
+    f"## 4. Filtered Unified Diff (`DIFF_STATUS: {diff_status}`)",
+]
+if total_diff == 0:
+    pkt.append("`DIFF_STATUS: EMPTY_DIFF` — zero tracked or untracked source/governance deltas.")
+else:
+    pkt.append("```diff")
+    pkt.extend(shown_diff)
+    pkt.append("```")
+    if total_diff > 600:
+        pkt.append(f"`[TRUNCATED at 600 of {total_diff} diff lines — read_file line-ranges on demand]`")
+
+norm_lines = [
+    re.sub(r"^\t+", lambda m: "    " * len(m.group(0)), ln.rstrip(" \t\r"))
+    for ln in "\n".join(pkt).splitlines()
+]
+content = "\n".join(norm_lines) + "\n"
+with open(out_path, "w", encoding="utf-8") as fh:
+    fh.write(content)
+pkt_lines = content.count("\n")
+print(f"REVIEW PACKET OK: {out_path} ({pkt_lines} lines, diff={len(shown_diff)}/{total_diff}, status={diff_status})")
+PY
+    if [[ "${QUICK_RC}" -ne 0 ]]; then
+        echo "WARN: review packet written with failing quick gates (exit=${QUICK_RC})"
+        exit "${QUICK_RC}"
+    fi
+    exit 0
+fi
+
 if [[ "${MODE}" == "release" ]]; then
     E2E_ARGS=(--base "${DIFF_BASE}")
-    [[ -n "${DESIGN_DIR}" ]] && E2E_ARGS+=(--design-dir "${DESIGN_DIR}")
-    [[ "${SKIP_COVERAGE}" == "true" ]] && E2E_ARGS+=(--skip-coverage)
-    [[ "${SKIP_BRUNO}" == "true" ]] && E2E_ARGS+=(--skip-bruno)
-    [[ "${SKIP_DEPLOY}" == "true" ]] && E2E_ARGS+=(--skip-deploy)
+    if [[ "${FORCE_RUN}" == "true" ]]; then E2E_ARGS+=(--force); fi
+    if [[ -n "${DESIGN_DIR}" ]]; then E2E_ARGS+=(--design-dir "${DESIGN_DIR}"); fi
+    if [[ "${SKIP_COVERAGE}" == "true" ]]; then E2E_ARGS+=(--skip-coverage); fi
+    if [[ "${SKIP_BRUNO}" == "true" ]]; then E2E_ARGS+=(--skip-bruno); fi
+    if [[ "${SKIP_DEPLOY}" == "true" ]]; then E2E_ARGS+=(--skip-deploy); fi
     exec "${REPO_ROOT}/.agents/scripts/run-e2e-flow.sh" "${E2E_ARGS[@]}"
 fi
 
@@ -499,36 +758,72 @@ if [[ "${MODE}" == "slice" || "${MODE}" == "full" ]]; then
         BRUNO_CMD="./regression.sh ci"
     fi
 
+    WORKTREE_HASH="$(compute_worktree_hash)"
+
     run_step() {
-        local label="$1" cmd="$2" log_file="${CACHE_DIR}/${label}.log"
+        local label="$1" cmd="$2" cache_key="${3:-}" log_file="${CACHE_DIR}/${1}.log"
         mkdir -p "${CACHE_DIR}"
         if [[ -z "${cmd}" ]]; then
             printf '[SKIP] %-12s | not configured\n' "${label}"
             return 0
         fi
+        if [[ "${FORCE_RUN}" == "false" && -n "${cache_key}" && "$(read_cached_hash "${cache_key}")" == "${WORKTREE_HASH}" ]]; then
+            printf '[PASS] %-12s | cached (unchanged tree %s)\n' "${label}" "${WORKTREE_HASH:0:8}"
+            return 0
+        fi
         if eval "${cmd}" >"${log_file}" 2>&1; then
             local tail_info
             tail_info="$(tail -n 1 "${log_file}" 2>/dev/null | cut -c1-100 || true)"
+            if [[ -n "${cache_key}" ]]; then
+                WORKTREE_HASH="$(compute_worktree_hash)"
+                write_cached_hash "${cache_key}" "${WORKTREE_HASH}"
+            fi
             printf '[PASS] %-12s | %s\n' "${label}" "${tail_info:-ok}"
-        else
-            printf '[FAIL] %-12s | see %s (last 5 lines below)\n' "${label}" "${log_file}"
-            tail -n 5 "${log_file}"
-            FAILS=$((FAILS + 1))
+            return 0
         fi
+        printf '[FAIL] %-12s | see %s (last 5 lines below)\n' "${label}" "${log_file}"
+        tail -n 5 "${log_file}"
+        FAILS=$((FAILS + 1))
     }
 
-    run_step "Format" "${FMT_CMD}"
-    run_step "Test" "${TEST_CMD}"
+    run_filtered_test() {
+        local log_file="${CACHE_DIR}/TestFilter.log" tail_info=""
+        local -a cmd=()
+        mkdir -p "${CACHE_DIR}"
+        case "${STACK}" in
+            gradle) cmd=(./gradlew test --tests "${TEST_FILTER}" --console=plain --quiet) ;;
+            maven)  cmd=(./mvnw test "-Dtest=${TEST_FILTER}" -q) ;;
+            node)   cmd=(npm test --silent -- "${TEST_FILTER}") ;;
+            python) cmd=(pytest -q -k "${TEST_FILTER}") ;;
+            go)     cmd=(go test -run "${TEST_FILTER}" ./...) ;;
+            *) printf '[SKIP] %-12s | unsupported stack (%s)\n' "TestFilter" "${STACK}"; return 0 ;;
+        esac
+        if "${cmd[@]}" >"${log_file}" 2>&1; then
+            tail_info="$(tail -n 1 "${log_file}" 2>/dev/null | cut -c1-80 || true)"
+            printf '[PASS] %-12s | filter=%s (%s) [TEST_HASH preserved]\n' "TestFilter" "${TEST_FILTER}" "${tail_info:-ok}"
+            return 0
+        fi
+        printf '[FAIL] %-12s | filter=%s; see %s\n' "TestFilter" "${TEST_FILTER}" "${log_file}"
+        tail -n 3 "${log_file}"
+        FAILS=$((FAILS + 1))
+    }
+
+    run_step "Format" "${FMT_CMD}" "FORMAT_HASH"
+    if [[ -n "${TEST_FILTER}" ]]; then
+        run_filtered_test
+    else
+        run_step "Test" "${TEST_CMD}" "TEST_HASH"
+    fi
     if [[ "${MODE}" == "full" ]]; then
         if [[ "${SKIP_COVERAGE}" == "true" ]]; then
             printf '[SKIP] %-12s | --skip-coverage set\n' "Coverage"
         else
-            run_step "Coverage" "${COV_CMD}"
+            run_step "Coverage" "${COV_CMD}" "COVERAGE_HASH"
         fi
         if [[ "${SKIP_BRUNO}" == "true" ]]; then
             printf '[SKIP] %-12s | --skip-bruno set\n' "Bruno"
         else
-            run_step "Bruno" "${BRUNO_CMD}"
+            run_step "Bruno" "${BRUNO_CMD}" "BRUNO_CI_HASH"
         fi
     fi
 fi

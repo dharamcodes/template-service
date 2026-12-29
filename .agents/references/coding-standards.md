@@ -26,6 +26,11 @@ Distills disciplined style guides, Clean Code principles, and production softwar
 - Make all DTOs, events, and composite keys **immutable**.
 - Return defensive copies or unmodifiable views across module boundaries; **never** return `null` collections (return empty immutable collections instead).
 
+#### 1.4.1 Pragmatic Design Patterns & Anti-Sloppiness (Minimal Code)
+- **Default-to-Simplicity (`Direct SOLID Service`)**: Use a thin ingress controller/handler + stateless `private final` constructor-injected service + immutable `record` DTOs + compile-time mapper/repository by default. Introduce an explicit GoF/enterprise pattern (`Strategy`, `Factory`, `Record/Builder`, `Adapter`, `Decorator`, `Template Method`, `Repository/Specification`, `Observer/Domain Event` — see `.agents/skills/common/design-patterns/SKILL.md`) **only** when a concrete trigger exists **today** (`>= 2` active variants, external SDK/wire mismatch, or composable cross-cutting concern) and is locked in `lld.md` / `contract-ledger.md`.
+- **Zero Speculative Ceremony & Dead Boilerplate**: Ban single-impl `IFoo`/`FooImpl` pairs without an external/architectural inversion port, builders on `1..3`-field `record`s, inheritance `> 1` level, pass-through delegate wrappers, unused helpers/params/imports, and commented-out code.
+- **Smallest Readable Diff**: Implement locked contracts with minimal surface area (`<= 30`-line functions, `<= 2` nesting via guard clauses, exhaustive `enum switch` without catch-all `default`).
+
 ### 1.5 Typed Error Handling & Zero Silent Failures
 - Never swallow exceptions or write empty `catch` blocks.
 - Throw typed domain/server exceptions translated at a single ingress boundary into the repository's canonical error envelope and externalized message catalog.

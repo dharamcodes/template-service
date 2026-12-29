@@ -47,3 +47,6 @@ node_modules/
 
 ### Multi-Agent Local Cache ###
 .agents/cache/
+
+### Docs
+/docs
